@@ -289,7 +289,7 @@ export class Stage {
     this.rt = new THREE.WebGLRenderTarget(4, 4, o); this.lv = new THREE.WebGLRenderTarget(4, 4, { ...o, samples: 4 }); this.a = new THREE.WebGLRenderTarget(4, 4, f); this.b = new THREE.WebGLRenderTarget(4, 4, f);
     const vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', q = new THREE.PlaneGeometry(2, 2);
     this.mix = new THREE.ShaderMaterial({ vertexShader: vs, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { p: { value: null }, c: { value: null }, k: { value: 1 }, s: { value: new THREE.Vector2(1, 1) } }, fragmentShader: 'varying vec2 u;uniform sampler2D p,c;uniform float k;uniform vec2 s;void main(){vec3 n=min(texture2D(c,u*s).rgb,vec3(24.));gl_FragColor=vec4(k>=1.?n:mix(texture2D(p,u*s).rgb,n,k),1.);}' });
-    this.fin = new THREE.ShaderMaterial({ vertexShader: vs, depthTest: false, depthWrite: false, uniforms: { c: { value: null }, l: { value: null }, m: { value: 1 }, s: { value: new THREE.Vector2(1, 1) } }, fragmentShader: `varying vec2 u;uniform sampler2D c,l;uniform vec2 s;uniform float m;void main(){vec3 x=mix(min(texture2D(l,u*s).rgb,vec3(24.)),texture2D(c,u).rgb,m);float v=smoothstep(1.15,.35,length((u-.5)*vec2(1.1,1.)));x*=mix(.86,1.,v);gl_FragColor=vec4(x,1.);
+    this.fin = new THREE.ShaderMaterial({ vertexShader: vs, depthTest: false, depthWrite: false, uniforms: { c: { value: null }, l: { value: null }, m: { value: 1 }, s: { value: new THREE.Vector2(1, 1) } }, fragmentShader: `varying vec2 u;uniform sampler2D c,l;uniform vec2 s;uniform float m;void main(){vec3 x=texture2D(c,u).rgb;if(m<1.)x=mix(min(texture2D(l,u*s).rgb,vec3(24.)),x,m);float v=smoothstep(1.15,.35,length((u-.5)*vec2(1.1,1.)));x*=mix(.86,1.,v);gl_FragColor=vec4(x,1.);
 #include <tonemapping_fragment>
 gl_FragColor.rgb=pow(gl_FragColor.rgb,vec3(1.13));float l=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(vec3(l),gl_FragColor.rgb,1.16);
 #include <colorspace_fragment>
@@ -318,14 +318,15 @@ gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5
     for (let i = 0; i < 2 && this.n < this.max; i++) this.pass();
     this.show(true, Math.min(1, this.n / 8));
   }
+  lit(w, h) { const g = this.R.getContext(), b = new Uint8Array(4); let n = 0; for (const [x, y] of [[.1, .9], [.5, .9], [.9, .9], [.1, .5], [.5, .5], [.9, .5]]) { g.readPixels(x * w | 0, y * h | 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); if (b[0] + b[1] + b[2] > 24) n++; } return n > 2; }
   // 견적서에 넣을 사진: 정해진 각도와 비율로 따로 찍고 화면은 원래대로 돌려놓는다
   async still(w = 1200, h = 600, N = 32) {
     if (this.busy || this.dead) return null; this.busy = true;
     const c = this.ctl, keep = [this.w, this.h, this.W, this.H, this.cam.position.clone(), c.target.clone(), this.went, this.goal], vs = this.moving.map(m => m.v), R = this.R, pr = R.getPixelRatio();
     const fit = (a, b, W, H, d) => { this.w = a; this.h = b; this.W = W; this.H = H; R.setPixelRatio(d); R.setSize(a, b, false); this.cam.aspect = a / b; [this.rt, this.a, this.b, this.lv].forEach(x => x.setSize(W, H)); this.q = 0; this.res(this.slow ? .7 : 1); };
-    this.moving.forEach(m => { m.v = 0; m.set(0); }); fit(w, h, w, h, 1); const want = this.want; this.want = null; this.went = false; this.place(); this.aim(true); this.n = 0; while (this.n < N) { this.pass(); this.pass(); await new Promise(r => setTimeout(r, 16)); }
-    this.show(false);
-    const out = this.cv.toDataURL('image/jpeg', .9);
+    this.moving.forEach(m => { m.v = 0; m.set(0); }); fit(w, h, w, h, 1); const want = this.want; this.want = null; this.went = false; this.place(); this.aim(true); let out = null;
+    // 드물게 사진이 통째로 검게 나온 적이 있어, 찍은 자리에서 확인하고 검으면 처음부터 다시 찍는다
+    for (let z = 0; z < 3 && !out && !this.dead; z++) { this.n = 0; while (this.n < N) { this.pass(); this.pass(); await new Promise(r => setTimeout(r, 16)); } this.show(false); if (this.lit(w, h)) out = this.cv.toDataURL('image/jpeg', .9); }
     this.moving.forEach((m, i) => { m.v = vs[i]; m.set(vs[i]); }); fit(keep[0], keep[1], keep[2], keep[3], pr); c.minDistance = 1.2; this.cam.position.copy(keep[4]); c.target.copy(keep[5]); this.went = true; this.want = want; this.cam.updateProjectionMatrix(); c.maxDistance = 20; c.update(); this.place(); this.aim(); if (!keep[7]) this.goal = null; this.dirty(); this.busy = false; if (this.later) { const a = this.later; this.later = null; this.build(...a); } this.size(); return out;
   }
 }

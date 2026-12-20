@@ -87,7 +87,7 @@ const matName = k => k === 'back' ? '같은 마감 합판' : k === 'box' ? '자�
 $('#bQuote').onclick = () => {
   close(); const d = new Date(), z = n => String(n).padStart(2, '0'), no = `${d.getFullYear() % 100}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`, until = new Date(+d + 14 * 864e5), k = s.cells.flat(), n = x => k.filter(v => v === x).length;
   $('#qno').textContent = `${no} · ${until.getMonth() + 1}월 ${until.getDate()}일까지 이 가격이에요`;
-  const fig = $('#qimg').closest('figure'); fig.hidden = !stage || stage.dead; fig.classList.add('wait'); $('#qimg').removeAttribute('src'); if (!fig.hidden) { stage.build(s, plan(s)); stage.still().then(u => { if (u) $('#qimg').src = u; fig.classList.remove('wait'); }); }
+  const fig = $('#qimg').closest('figure'); fig.hidden = !stage || stage.dead; fig.classList.add('wait'); $('#qimg').removeAttribute('src'); if (!fig.hidden) { stage.build(s, plan(s)); stage.still().then(u => { if (u) $('#qimg').src = u; else fig.hidden = true; fig.classList.remove('wait'); }); }
   const sp = [['크기', `${s.w} × ${s.h} × ${s.d}mm`], ['나무와 색', MATS[s.mat].name], ['칸', `가로 ${s.cols} · 세로 ${s.rows}`], ['구성', [n('open') && `열린 칸 ${n('open')}`, n('door') && `문 ${n('door')}`, n('drawer') && `서랍 ${n('drawer')}`].filter(Boolean).join(' · ')], ['받침·손잡이', `${BASES[s.base].name} · ${HANDS[s.hand]}`], ['제작 기간', `영업일 ${q.days}일 · 약 ${q.kg}kg`]];
   $('#qspec').innerHTML = sp.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   $('#qT').textContent = won(q.total); $('#qline tbody').innerHTML = q.lines.map(l => `<tr><td>${l[0]}</td><td>${won(l[1])}</td></tr>`).join(''); $('#qline tfoot').innerHTML = `<tr><td>부가세</td><td>${won(q.vat)}</td></tr><tr><td>합계</td><td>${won(q.total)}</td></tr>`;
