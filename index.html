@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나란 — 우리 집 벽에 맞춘 수납장, 바로 견적</title>
+<meta name="description" content="가로와 높이를 정하고 칸을 눌러 문과 서랍을 다세요. 모습과 가격이 바로 바뀌고 견적서까지 나옵니다. 가상 브랜드로 만든 견본입니다.">
+<meta name="theme-color" content="#eef0f1">
+<link rel="icon" href="data:,">
+<link rel="canonical" href="https://sionjang101-create.github.io/custom-furniture-3d-demo/">
+<meta property="og:type" content="website"><meta property="og:url" content="https://sionjang101-create.github.io/custom-furniture-3d-demo/">
+<meta property="og:title" content="맞춤 수납장 3D 견적 페이지 (견본)">
+<meta property="og:description" content="크기와 나무를 고르면 3D와 가격이 바로 바뀌어요. 가상 브랜드로 만든 견본입니다.">
+<meta property="og:image" content="https://sionjang101-create.github.io/custom-furniture-3d-demo/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<main>
+  <section class="stage" id="stage" aria-label="수납장 모습">
+    <header class="top">
+      <div><p class="brand">나란<span>맞춤 수납장</span></p><p class="fake">가상 브랜드로 만든 견본 · 가격도 예시</p></div>
+      <button type="button" id="bOwner">사장님 화면 보기<i id="badge" hidden>1</i></button>
+    </header>
+    <div class="labels" aria-hidden="true"><b id="lw"></b><b id="lh"></b><b id="ld"></b></div>
+    <div class="sr" id="grid" role="group" aria-label="칸 고르기"></div>
+    <p class="hint" id="hint">칸을 누르면 문이나 서랍으로 바꿀 수 있어요</p>
+    <div class="tools">
+      <button id="bOpen" aria-pressed="false">모두 열어 보기</button>
+      <button id="bDim" aria-pressed="true">치수</button>
+      <button id="bProp" aria-pressed="true">소품</button>
+    </div>
+    <div class="pop" id="pop" role="dialog" aria-label="칸 바꾸기" hidden>
+      <p id="popT"></p><button class="x" id="popX" aria-label="닫기">완료</button>
+      <div class="kinds" id="kinds"></div>
+      <div class="apply"><button data-all="row">이 줄 모두</button><button data-all="col">이 세로줄 모두</button></div>
+    </div>
+    <div class="load" id="load"><p>나무를 들여놓고 있어요</p></div>
+    <p class="lostmsg">이 기기에서는 3D를 그리지 못했어요. 오른쪽에서 고르면 가격과 견적서는 그대로 나와요.</p>
+  </section>
+
+  <form class="panel" id="panel" onsubmit="return false">
+    <h1 class="sr">수납장 맞추기</h1>
+    <div class="scroll">
+    <fieldset class="quick"><legend>어디에 두세요?</legend><div id="presets"></div></fieldset>
+    <fieldset class="size"><legend>크기</legend><div id="sizes"></div></fieldset>
+    <fieldset class="split"><legend>칸 나누기</legend><div id="steps"></div></fieldset>
+    <fieldset><legend>나무와 색</legend><div class="sw" id="mats" role="radiogroup" aria-label="나무와 색"></div><p class="matn" id="matn"></p></fieldset>
+    <fieldset><legend>받침</legend><div class="seg" id="bases" role="radiogroup" aria-label="받침"></div></fieldset>
+    <fieldset><legend>손잡이</legend><div class="seg" id="hands" role="radiogroup" aria-label="손잡이"></div></fieldset>
+    </div>
+    <div class="buy">
+      <ul class="chk" id="chk" aria-live="polite"></ul>
+      <div class="sum"><p class="price" aria-live="polite"><strong id="total"></strong><small id="inc">부가세·배송 포함</small></p><p class="due"><b id="days"></b><small id="kg"></small></p></div>
+      <div class="cta"><button type="button" class="main" id="bQuote">견적서 받기</button><button type="button" id="bLink">링크 복사</button></div>
+    </div>
+  </form>
+</main>
+
+<dialog id="dq" class="sheet" aria-labelledby="qh">
+  <article tabindex="-1" autofocus>
+    <header><div><h2 id="qh">견적서</h2><p id="qno"></p></div><p class="qsum"><b id="qT"></b>부가세·배송 포함</p></header>
+    <figure><img id="qimg" alt="주문한 수납장 모습"></figure>
+    <dl id="qspec"></dl>
+    <table id="qline"><caption>금액</caption><tbody></tbody><tfoot></tfoot></table>
+    <ul id="qnote"></ul>
+    <form class="ask" id="ask" onsubmit="return false"><h3>이 견적으로 상담 신청해 보기</h3>
+      <p>견본이라 예시로 채워 뒀어요. 적은 내용은 아무 데도 보내지 않아요.</p>
+      <div><label>이름<input id="aN" value="김하나" autocomplete="off"></label><label>연락처<input id="aT" value="010-0000-0000" inputmode="tel" autocomplete="off"></label><label>설치할 곳<input id="aR" value="서울 성동구, 엘리베이터 있음" autocomplete="off"></label></div></form>
+    <div class="done" id="done" hidden><h3>신청이 들어갔어요</h3><p>사장님은 사진, 금액, 재단표를 한 번에 받아요.</p><button type="button" id="bSee">사장님 화면에서 보기</button></div>
+  </article>
+  <footer><button class="main" id="qAsk">상담 신청해 보기</button><button id="qPrint">PDF로 저장</button><button data-close>닫기</button></footer>
+</dialog>
+
+<dialog id="do" class="own" aria-labelledby="oh">
+  <h2 id="oh" tabindex="-1" autofocus>사장님 화면</h2>
+  <section id="inbox"><h3>들어온 견적</h3><p class="none" id="none">손님이 상담을 신청하면 여기에 들어와요. 손님 화면에서 "견적서 받기"를 눌러 보세요.</p>
+    <div id="card" hidden><div class="who"><img id="cI" alt="손님이 주문한 수납장"><div><b id="cN"></b><p id="cR"></p><p id="cS"></p></div></div>
+      <label class="fix">보낼 금액<span><input id="cP" inputmode="numeric" autocomplete="off">원</span></label><p class="fixn" id="cD"></p>
+      <div class="act"><button type="button" class="main" id="cSend">확정 견적 보내기</button><button type="button" id="qCsv">재단표 엑셀 받기</button></div>
+      <h3>재단표 <small>단위 mm, 마감 두께를 포함한 완성 치수. 결은 길이 방향. 뒤판은 몸통 뒤에 폭 12, 깊이 6 턱을 파서 끼워요. 몸통은 목심과 나사로 조립하는 기준이에요. 경첩과 레일 구멍은 쓰시는 철물에 맞춰 더해요</small></h3><p class="sheets">18mm 판(1220 × 2440) <b id="cB"></b></p><div class="tw cut"><table id="qcut"><thead><tr><th>부재</th><th>재질</th><th>두께</th><th>폭</th><th>길이</th><th>수량</th><th>마감할 변</th></tr></thead><tbody></tbody></table></div></div></section>
+  <section><h3>단가표 <small>부가세를 뺀 금액이에요. 고치면 손님 화면의 가격이 바로 바뀌어요</small></h3>
+  <p class="live">지금 이 수납장 <b id="oT"></b></p>
+  <div id="rates"></div></section>
+  <footer><button id="oReset">단가 처음으로</button><button class="main" data-close>손님 화면으로</button></footer>
+</dialog>
+<p class="toast" id="toast" role="status"></p>
+<script type="module" src="app.js"></script>
+</body></html>
