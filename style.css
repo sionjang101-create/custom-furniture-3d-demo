@@ -92,3 +92,19 @@ dialog footer{position:sticky;bottom:0;display:flex;gap:8px;padding:14px 46px;ba
 
 .sheets{font-size:14px;margin:8px 0 4px}.sheets b{font-weight:600}.sheet,.own,.scroll{scrollbar-width:thin;scrollbar-color:#b9c1c6 transparent}
 .stage.near .labels{visibility:hidden}
+/* 붙박이장: 함께 맡기기, 견적서 포함·별도 */
+.jx .rm{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.jx .rm input{width:18px;height:18px;accent-color:currentColor}
+.jx .rm small{opacity:.6;margin-left:auto}
+#qnote li.inc{list-style:none;margin-left:-1.1em;padding:10px 12px;background:rgba(0,0,0,.035);border-radius:8px;margin-top:6px}
+#qnote li.inc b{display:block;font-size:13px;margin-bottom:2px}
+/* 마감·손잡이 고르기 전에 금액 차이를 보여 준다 */
+.sw button{position:relative;overflow:visible}
+.sw button i{position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);font-style:normal;font-size:11px;line-height:1;white-space:nowrap;color:#5b6168}
+.sw{padding-bottom:16px}
+.seg button i{display:block;font-style:normal;font-size:11px;opacity:.65;margin-top:2px}
+.seg button:has(i){height:auto;min-height:42px;padding:5px 2px}
+figure.wait img{visibility:hidden}
+
+.chk2{display:none}
+@media (max-width:900px){.chk2:not(:empty){display:grid;gap:6px;margin:14px 0 0;padding:12px 14px 12px 30px;background:rgba(0,0,0,.035);border-radius:10px;font-size:13.5px;line-height:1.5;color:#3d474d}}

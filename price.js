@@ -16,6 +16,9 @@ export const RATES = {
   hinge: 7000, rail: 38000, push: 3500, cut: 6000, bar: 12000,
   plinth: 18000, leg: 22000, wall: 26000,
   cut1: 1500, build: 90000, rate: 22, margin: 15, ship: 60000, heavy: 60000, site: 120000,
+  // 붙박이장: 자(300mm)당 단가(부가세 별도, 배송·설치 포함). 12-21 시세 검색: 기본형 10~12만, 중급 18~20만, 고급 30만 이상
+  j_chalk: 110000, j_oak: 125000, j_ink: 170000, j_walnut: 250000,
+  j_short: 25000, j_shelf: 15000, j_drawer: 110000, j_tall: 10, j_deep: 5, j_remove: 20000, j_slide: 30000,
 };
 export const RATE_NAMES = {
   birch: '자작 합판 1㎡', oak: '참나무 무늬목 1㎡', walnut: '호두나무 무늬목 1㎡', chalk: '도장 분필색 1㎡', ink: '도장 먹색 1㎡',
@@ -23,12 +26,23 @@ export const RATE_NAMES = {
   hinge: '경첩 1개', rail: '서랍 레일 1조', push: '푸시 래치 1개', cut: '손잡이 파기', bar: '황동 손잡이',
   plinth: '받침 조절발 1m', leg: '철제 다리 1개', wall: '벽걸이 철물 1개',
   cut1: '재단 1장', build: '기본 조립', rate: '공임률(%)', margin: '이윤율(%)', ship: '배송 1건', heavy: '60kg 넘으면 추가', site: '현장 조립',
+  j_chalk: '붙박이장 화이트 1자', j_oak: '붙박이장 오크 무늬 1자', j_ink: '붙박이장 무광 먹색 1자', j_walnut: '붙박이장 호두 무늬목 1자',
+  j_short: '짧은 옷 2단 추가(칸당)', j_shelf: '선반장 추가(칸당)', j_drawer: '속서랍 3단 추가(칸당)', j_tall: '높이 2.3m 넘으면 추가(%)', j_deep: '깊이 60cm 넘으면 추가(%)', j_remove: '기존 장 철거 1자', j_slide: '슬라이딩 문 추가(1자)',
 };
+// 붙박이장 칸 안 구성과 마감 이름
+export const INNER = { long: '긴 옷', short: '짧은 옷 2단', shelf: '선반장', drawer: '서랍 + 옷봉' };
+export const JMATS = { chalk: { name: '화이트 · LPM', note: '가장 많이 하는 기본 마감' }, oak: { name: '오크 무늬 · LPM', note: '밝은 나뭇결 무늬' }, ink: { name: '무광 도장 · 먹색', note: '손자국이 덜 남는 무광' }, walnut: { name: '호두나무 무늬목', note: '진짜 나무 결, 짙은 색' } };
+export const isJ = s => s.type === 'closet';
+export const matInfo = s => (isJ(s) ? JMATS : MATS)[s.mat];
 export const LIM = { w: [600, 3000], h: [380, 2400], d: [280, 450] };
+export const JLIM = { w: [900, 4800], h: [2100, 2400], d: [450, 650] };
+export const lim = s => isJ(s) ? JLIM : LIM;
+export const ja = s => Math.ceil((s.w - 5) / 300); // 자 수: 300mm마다 1자, 남는 몇 mm는 버린다
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function bounds(s) {
   const c = carcass(s), iw = s.w - 2 * T;
+  if (isJ(s)) return { cols: [Math.max(1, Math.ceil((iw + T) / (620 + T))), Math.max(1, Math.floor((iw + T) / (400 + T)))], rows: [1, 1] };
   return { cols: [Math.max(1, Math.ceil((iw + T) / (900 + T))), Math.max(1, Math.floor((iw + T) / (240 + T)))],
            rows: [Math.max(1, Math.ceil((c - T) / (700 + T))), Math.max(1, Math.floor((c - T) / (150 + T)))] };
 }
@@ -36,7 +50,8 @@ const carcass = s => s.h - BASES[s.base].h;
 
 // 값이 범위를 벗어나면 만들 수 있는 값으로 되돌린다
 export function tidy(s) {
-  s.w = cl(Math.round(s.w / 10) * 10, ...LIM.w); s.h = cl(Math.round(s.h / 10) * 10, ...LIM.h); s.d = cl(Math.round(s.d / 10) * 10, ...LIM.d);
+  const LM = lim(s); s.w = cl(Math.round(s.w / 10) * 10, ...LM.w); s.h = cl(Math.round(s.h / 10) * 10, ...LM.h); s.d = cl(Math.round(s.d / 10) * 10, ...LM.d);
+  if (isJ(s)) { if (!JMATS[s.mat]) s.mat = 'chalk'; s.base = 'plinth'; s.slide = !!s.slide; }
   const b = bounds(s); s.cols = cl(s.cols, ...b.cols); s.rows = cl(s.rows, ...b.rows);
   const old = s.cells || [], R = old.length || 1;
   s.cells = Array.from({ length: s.rows }, (_, r) => {
@@ -44,6 +59,7 @@ export function tidy(s) {
     const src = old[Math.max(0, R - s.rows + r)] || old[0] || ['open'];
     return Array.from({ length: s.cols }, (_, c) => src[c] ?? src[c % src.length] ?? 'open');
   });
+  if (isJ(s)) { s.cells = s.cells.map(row => row.map(k => INNER[k] ? k : 'long')); return s; }
   const p = plan(s);
   s.cells = s.cells.map(row => row.map(k => canBe(k, p) === true ? k : 'open'));
   return s;
@@ -56,10 +72,11 @@ export function plan(s) {
   const xs = []; let x = T;
   for (let c = 0; c < s.cols; c++) { if (split && c === at) x += T; xs.push(x); x += cw + T; }
   const ys = Array.from({ length: s.rows }, (_, r) => hb + T + (s.rows - 1 - r) * (rh + T)); // r=0이 맨 위, 값은 칸 바닥 높이
-  return { hb, hc, split, at, cw, rh, xs, ys, modules: split ? 2 : 1, leaves: cw > 560 ? 2 : 1 };
+  return { hb, hc, split, at, cw, rh, xs, ys, j: isJ(s), modules: split ? 2 : 1, leaves: cw > (isJ(s) ? 900 : 560) ? 2 : 1 };
 }
 
 export function canBe(kind, p) {
+  if (p.j) return INNER[kind] ? true : '붙박이장 칸에는 쓸 수 없어요';
   if (kind === 'door') return p.rh < 180 ? '문을 달기엔 칸이 낮아요' : true;
   if (kind === 'drawer') return p.rh > 420 ? '서랍으로 쓰기엔 칸이 높아요' : p.rh < 120 ? '서랍으로 쓰기엔 칸이 낮아요' : true;
   return true;
@@ -87,6 +104,16 @@ export function parts(s, p = plan(s)) {
   add('세로 칸막이', s.d - 6, p.hc - 2 * T, s.cols - 1 - (p.split ? 1 : 0), T, s.mat, '앞');
   add('선반', s.d - 6, p.cw - .5, s.cols * (s.rows - 1), T, s.mat, '앞');
   backs(s, p).forEach((l, i, a) => add(a.length > 1 ? `뒤판 ${'가나다라'[i]}` : '뒤판', l, p.hc - 12, 1, 6, 'back'));
+  if (isJ(s)) {
+    const k = s.cells[0], n = x => k.filter(v => v === x).length, sh = n('long') + n('short') + n('drawer') + n('shelf') * 5 + n('drawer');
+    add('문', (p.cw - 4 - (p.leaves - 1) * 3) / p.leaves, p.rh - 4, s.cols * p.leaves, T, s.mat, '네 변');
+    add('선반', s.d - 6 - 40, p.cw - .5, sh, T, s.mat, '앞');
+    const nw = n('drawer') * 3, bh = 160;
+    add('속서랍 앞판', p.cw - 60, 200, nw, T, s.mat, '네 변');
+    add('서랍 옆널', bh, s.d - 110, nw * 2, 12, 'box'); add('서랍 앞뒤널', bh, p.cw - 60 - 26 - 24, nw * 2, 12, 'box'); add('서랍 바닥', s.d - 116, p.cw - 60 - 32, nw, 6, 'box');
+    const m = p.split ? 2 : 1, w = (s.w - 80) / m; add('받침 앞뒤', 60, w, 2 * m, T, s.mat, '아래'); add('받침 가로대', 60, s.d - 118, m * (Math.max(1, Math.ceil(w / 600)) + 1));
+    return L;
+  }
   const k = s.cells.flat(), nd = k.filter(v => v === 'door').length, nw = k.filter(v => v === 'drawer').length;
   add('문', (p.cw - 4 - (p.leaves - 1) * 3) / p.leaves, p.rh - 4, nd * p.leaves, T, s.mat, '네 변');
   add('서랍 앞판', p.cw - 4, p.rh - 4, nw, T, s.mat, '네 변');
@@ -97,6 +124,7 @@ export function parts(s, p = plan(s)) {
 }
 
 export function quote(s, R = RATES) {
+  if (isJ(s)) return jquote(s, R);
   const p = plan(s), L = parts(s, p), m2 = k => L.filter(x => x.mat === k).reduce((a, x) => a + x.w * x.l * x.n, 0) / 1e6;
   const cells = s.cells.flat(), nd = cells.filter(v => v === 'door').length * p.leaves, nw = cells.filter(v => v === 'drawer').length;
   const waste = 1 + R.waste / 100, count = L.reduce((a, x) => a + x.n, 0);
@@ -114,11 +142,35 @@ export function quote(s, R = RATES) {
   const sheets = Math.ceil(L.filter(x => x.t === T).reduce((a, x) => a + x.w * x.l * x.n, 0) * waste / (1220 * 2440));
   return { p, parts: L, count, sheets, lines, net, vat, total: net + vat, kg: Math.round(kg), days: 10 + Math.ceil(count / 12) + MATS[s.mat].paint + (p.split ? 2 : 0) };
 }
+// 붙박이장은 자 단위로 판다: 자당 단가 × 자 수 + 칸 안 구성 추가 + 손잡이. 배송·설치는 자당 단가에 들어 있다
+// 슬라이딩 문은 칸과 상관없이 큰 문 2~4짝이 두 줄 레일에서 겹쳐 움직인다
+export const slides = s => s.w <= 1850 ? 2 : s.w <= 2750 ? 3 : 4;
+function jquote(s, R) {
+  const p = plan(s), L = parts(s, p), J = ja(s), k = s.cells[0], n = x => k.filter(v => v === x).length, r = v => Math.round(v / 1000) * 1000;
+  const up = 1 + (s.h > 2300 ? R.j_tall / 100 : 0) + (s.d > 600 ? R.j_deep / 100 : 0), unit = r(R['j_' + s.mat] * up);
+  const leaves = s.slide ? slides(s) : s.cols * p.leaves, hand = s.hand === 'bar' ? leaves * R.bar : s.hand === 'push' ? leaves * 2 * R.push : 0;
+  const extra = n('short') * R.j_short + n('shelf') * R.j_shelf + n('drawer') * R.j_drawer;
+  const b0 = R.j_chalk, dm = R['j_' + s.mat] - b0, tl = s.h > 2300 ? r(R['j_' + s.mat] * R.j_tall / 100) : 0, dp = s.d > 600 ? r(R['j_' + s.mat] * R.j_deep / 100) : 0, w = v => v.toLocaleString('ko-KR'), IN = [['short', '짧은 옷 2단'], ['shelf', '선반장'], ['drawer', '속서랍 3단']].filter(([x]) => n(x)).map(([x, nm]) => [`${nm} ${n(x)}칸 × ${w(R['j_' + x])}원`, n(x) * R['j_' + x]]);
+  const lines = [[`몸통·문 ${J}자 × ${w(b0)}원`, J * b0], ...(dm ? [[`마감 ${JMATS[s.mat].name} ${J}자 × ${w(dm)}원`, J * dm]] : []), ...(tl ? [[`높이 2300mm 넘음 ${J}자 × ${w(tl)}원`, J * tl]] : []), ...(dp ? [[`깊이 600mm 넘음 ${J}자 × ${w(dp)}원`, J * dp]] : []), ...(s.slide ? [[`슬라이딩 문 ${J}자 × ${R.j_slide.toLocaleString('ko-KR')}원`, J * R.j_slide]] : []), ...IN, ...(hand ? [[s.hand === 'bar' ? '황동 손잡이' : '푸시 래치', r(hand)]] : []), ...(s.rm ? [[`기존 장 철거 ${J}자 × ${w(R.j_remove)}원`, J * R.j_remove]] : []), ['배송·현장 설치', 0]];
+  const net = lines.reduce((a, l) => a + l[1], 0), vat = Math.round(net * .1 / 1000) * 1000, count = L.reduce((a, x) => a + x.n, 0);
+  const kg = L.reduce((a, x) => a + x.w * x.l * x.t * x.n / 1e9 * (MATS[x.mat]?.kg ?? 620), 0) + n('drawer') * 4.8;
+  const sheets = Math.ceil(L.filter(x => x.t === T).reduce((a, x) => a + x.w * x.l * x.n, 0) * (1 + R.waste / 100) / (1220 * 2440));
+  return { p, parts: L, count, sheets, lines, net, vat, total: net + vat, kg: Math.round(kg), days: 7 + Math.ceil(J / 4) + (s.mat === 'ink' ? 4 : 0), ja: J, unit };
+}
 // 바닥에 눕혀 조립한 뒤 세울 때 천장(2.3m)에 닿는지
 const stands = s => Math.hypot(s.h, s.d) <= 2290;
 
 export function checks(s, q = quote(s)) {
   const p = q.p, o = [];
+  if (isJ(s)) {
+    const lw = Math.round((p.cw - 4 - (p.leaves - 1) * 3) / p.leaves);
+    o.push({ lv: 'info', t: `${q.ja}자(${q.ja * 30}cm 기준)로 계산했어요. 실측 뒤 ±1자 안에서 달라질 수 있어요.` });
+    o.push({ lv: 'info', t: s.slide ? `슬라이딩 문 ${slides(s)}짝이라 문 앞 공간이 거의 필요 없어요. 레일 때문에 앞으로 8cm 더 나와요.` : `문을 열려면 앞에 ${lw}mm 넘게 비워 두어야 해요.` });
+    if (s.d < 550) o.push({ lv: 'info', t: `깊이 ${s.d}mm는 옷걸이를 옆으로 걸기엔 얕아서, 옷봉 대신 앞쪽으로 당겨 거는 봉을 달아요. 추가 비용은 없어요.` });
+    if (s.h >= 2300) o.push({ lv: 'info', t: '천장과의 틈은 같은 색 마감판(휠라)으로 막아 드려요.' });
+    else o.push({ lv: 'info', t: `천장이 ${s.h}mm보다 높으면 남는 틈을 같은 색 마감판으로 막아요.` });
+    return o;
+  }
   if (s.base === 'wall' && s.h > 900) o.push({ lv: 'stop', t: `벽걸이는 높이 900mm까지만 만들어요. 지금은 ${s.h}mm예요.`, b: '바닥에 세우기', f: { base: 'plinth' } });
   else if (s.base === 'wall' && q.kg > 45) o.push({ lv: 'warn', t: `무게가 약 ${q.kg}kg이라 콘크리트 벽에만 걸 수 있어요.`, b: '바닥에 세우기', f: { base: 'plinth' } });
   if (p.cw > 680 && s.cells.flat().includes('open')) o.push({ lv: 'warn', t: `한 칸이 ${Math.round(p.cw)}mm로 넓어 책을 꽂으면 선반이 휠 수 있어요.`, b: '칸 하나 늘리기', f: { cols: s.cols + 1 } });

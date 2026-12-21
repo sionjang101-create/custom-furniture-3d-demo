@@ -2,14 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>나란 — 우리 집 벽에 맞춘 수납장, 바로 견적</title>
-<meta name="description" content="가로와 높이를 정하고 칸을 눌러 문과 서랍을 다세요. 모습과 가격이 바로 바뀌고 견적서까지 나옵니다. 가상 브랜드로 만든 견본입니다.">
+<title>나란 — 붙박이장 가격, 우리 집 치수로 바로 보기</title>
+<meta name="description" content="붙박이장 가격을 우리 집 치수로 바로 봅니다. 문짝 칸마다 긴 옷·짧은 옷·선반·서랍을 고르면 모습과 가격이 바로 바뀌고, 항목별 견적서까지 나옵니다. 가상 브랜드로 만든 견본입니다.">
 <meta name="theme-color" content="#eef0f1">
 <link rel="icon" href="data:,">
 <link rel="canonical" href="https://sionjang101-create.github.io/custom-furniture-3d-demo/">
 <meta property="og:type" content="website"><meta property="og:url" content="https://sionjang101-create.github.io/custom-furniture-3d-demo/">
-<meta property="og:title" content="맞춤 수납장 3D 견적 페이지 (견본)">
-<meta property="og:description" content="크기와 나무를 고르면 3D와 가격이 바로 바뀌어요. 가상 브랜드로 만든 견본입니다.">
+<meta property="og:title" content="붙박이장 가격이 바로 보이는 3D 견적 페이지 (견본)">
+<meta property="og:description" content="치수와 마감을 고르면 붙박이장 3D 모습과 자당 가격이 바로 바뀌어요. 가상 브랜드로 만든 견본입니다.">
 <meta property="og:image" content="https://sionjang101-create.github.io/custom-furniture-3d-demo/og.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -19,7 +19,7 @@
 <main>
   <section class="stage" id="stage" aria-label="수납장 모습">
     <header class="top">
-      <div><p class="brand">나란<span>맞춤 수납장</span></p><p class="fake">가상 브랜드로 만든 견본 · 가격도 예시</p></div>
+      <div><p class="brand">나란<span>붙박이장·수납장</span></p><p class="fake">가상 브랜드로 만든 견본 · 가격도 예시</p></div>
       <button type="button" id="bOwner">사장님 화면 보기<i id="badge" hidden>1</i></button>
     </header>
     <div class="labels" aria-hidden="true"><b id="lw"></b><b id="lh"></b><b id="ld"></b></div>
@@ -40,7 +40,7 @@
   </section>
 
   <form class="panel" id="panel" onsubmit="return false">
-    <h1 class="sr">수납장 맞추기</h1>
+    <h1 class="sr">붙박이장 가격 보기</h1>
     <div class="scroll">
     <fieldset class="quick"><legend>어디에 두세요?</legend><div id="presets"></div></fieldset>
     <fieldset class="size"><legend>크기</legend><div id="sizes"></div></fieldset>
@@ -67,8 +67,8 @@
     <table id="qline"><caption>금액</caption><tbody></tbody><tfoot></tfoot></table>
     <ul id="qnote"></ul>
     <form class="ask" id="ask" onsubmit="return false"><h3>이 견적으로 상담 신청해 보기</h3>
-      <p>견본이라 예시로 채워 뒀어요. 적은 내용은 아무 데도 보내지 않아요.</p>
-      <div><label>이름<input id="aN" value="김하나" autocomplete="off"></label><label>연락처<input id="aT" value="010-0000-0000" inputmode="tel" autocomplete="off"></label><label>설치할 곳<input id="aR" value="서울 성동구, 엘리베이터 있음" autocomplete="off"></label></div></form>
+      <p>견본이라 적은 내용은 아무 데도 보내지 않아요.</p>
+      <div><label>이름<input id="aN" placeholder="예: 김하나" autocomplete="off"></label><label>연락처<input id="aT" placeholder="010-0000-0000" inputmode="tel" autocomplete="off"></label><label>설치할 곳<input id="aR" placeholder="예: 서울 성동구, 엘리베이터 있음" autocomplete="off"></label></div></form>
     <div class="done" id="done" hidden><h3>신청이 들어갔어요</h3><p>사장님은 사진, 금액, 재단표를 한 번에 받아요.</p><button type="button" id="bSee">사장님 화면에서 보기</button></div>
   </article>
   <footer><button class="main" id="qAsk">상담 신청해 보기</button><button id="qPrint">PDF로 저장</button><button data-close>닫기</button></footer>

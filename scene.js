@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { T, boxH } from './price.js';
+import { T, boxH, slides } from './price.js';
 const M = .001, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -68,7 +68,9 @@ export class Stage {
 
   texs() {
     const L = new THREE.TextureLoader(), an = Math.min(8, this.R.capabilities.getMaxAnisotropy());
-    const t = (f, c) => { const x = L.load('tex/' + f + '.jpg', () => this.dirty()); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = an; if (c) x.colorSpace = THREE.SRGBColorSpace; return x; };
+    // 참나무·호두나무 결은 그 마감을 고를 때만 받는다(첫 화면을 빨리 띄우려고)
+    this.texP = []; this.lz = {}; const LZ = new Set(['oak', 'walnut']);
+    const t = (f, c) => { const base = f.split('_')[0]; let x; if (LZ.has(base)) { x = new THREE.Texture(); (this.lz[base] ??= []).push([x, f]); } else { let ok; this.texP.push(new Promise(r => ok = r)); x = L.load('tex/' + f + '.jpg', () => { ok(); this.dirty(); }, undefined, () => ok()); } x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = an; if (c) x.colorSpace = THREE.SRGBColorSpace; return x; };
     const std = o => { const m = new THREE.MeshStandardMaterial(o); m.onBeforeCompile = h => { Object.assign(h.uniforms, this.ub); h.fragmentShader = h.fragmentShader.replace('void main() {', SHADE.pars + 'void main() {').replace('#include <aomap_fragment>', SHADE.use); }; m.customProgramCacheKey = () => 'shade'; return m; }, wood = n => std({ map: t(n, 1), normalMap: t(n + '_n'), roughnessMap: t(n + '_r'), roughness: 1, normalScale: new THREE.Vector2(.8, .8), envMapIntensity: .6 });
     this.std = std;
     const wn = t('wall_n'); wn.wrapS = wn.wrapT = THREE.RepeatWrapping;
@@ -104,16 +106,19 @@ export class Stage {
     dl(0xffead4, 2.6, V(-1.15, .98, 1.28)); dl(0xe4ecf6, .95, V(.9, .7, 1.4));
   }
 
+  need(k) { const a = this.lz?.[k]; if (!a) return; delete this.lz[k]; const IL = new THREE.ImageLoader(); for (const [x, f] of a) IL.load('tex/' + f + '.jpg', img => { x.image = img; x.needsUpdate = true; this.dirty(); }); }
   models(ready) {
     const L = new GLTFLoader(); this.prop = {}; const g = this.propG = new THREE.Group(); this.scene.add(g);
     const ld = (k, h) => L.loadAsync(`models/${k}/${k}_1k.gltf`).then(r => { const o = r.scene, b = new THREE.Box3().setFromObject(o), s = h / (b.max.y - b.min.y); o.scale.setScalar(s); o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.material.envMapIntensity = .6; if (/pot$/i.test(m.material.name) || /_pot/i.test(m.material.name)) { m.material.map = null; m.material.color.set(0xcfccc4); m.material.roughness = .9; m.material.metalness = 0; m.material.needsUpdate = true; } ;(this.mn ??= []).push(m.material.name); if (m.material.alphaTest || m.material.transparent) { m.material.transparent = false; m.material.alphaTest = .5; } } }); const w = new THREE.Group(); o.position.set(-(b.max.x + b.min.x) / 2 * s, -b.min.y * s, -(b.max.z + b.min.z) / 2 * s); w.add(o); w.visible = false; g.add(w); this.prop[k] = w; }).catch(() => {});
-    Promise.all([ld('potted_plant_02', .68), ld('ceramic_vase_01', .27)]).then(() => { this.place(); this.dirty(); ready?.(); });
+    // 화분과 화병은 뒤에서 받는다. 첫 화면은 방과 가구 결만 받으면 바로 띄운다
+    Promise.all(this.texP).then(() => requestAnimationFrame(() => ready?.()));
+    Promise.all([ld('potted_plant_02', .68), ld('ceramic_vase_01', .27)]).then(() => { this.place(); this.dirty(); });
   }
   place() {
     if (!this.s) return;
     if (!this.tv) { const g = this.tv = new THREE.Group(), bk = this.std({ color: 0x0b0c0d, roughness: .16, metalness: 0, envMapIntensity: 1.1 }), add = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, .004), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); }; add(1.228, .706, .028, 0, .413, 0, bk); for (const x of [-.4, .4]) { add(.02, .07, .02, x, .035, -.005, this.steel); add(.03, .008, .22, x, .004, .01, this.steel); } this.propG.add(g); }
     { const q = this.s, on = this.props && q.h <= 700 && q.w >= 1500 && q.base !== 'wall'; this.tv.visible = on; this.tv.position.set(on && q.w >= 1800 ? .12 : 0, q.h * M, q.d * M * .45); this.hasTv = on; } const s = this.s, P = this.prop, put = (k, on, ...a) => { const o = P[k]; if (!o) return; o.visible = on && this.props; o.position.set(a[0], a[1], a[2]); o.rotation.y = a[3]; };
-    const half = s.w * M / 2; this.ub.uPot.value.set(half + .38, .3, .25, P.potted_plant_02 && this.props && this.cam.aspect >= 1 ? 1 : 0); this.rug.visible = this.props; this.rug.scale.x = Math.min(1.15, Math.max(.8, s.w / 2000)); put('potted_plant_02', this.cam.aspect >= 1, half + .38, 0, .3, 2.2); put('ceramic_vase_01', s.h < 1500 && (!this.hasTv || s.w >= 1800), -half + (this.hasTv ? .2 : Math.min(.34, half * .4)), s.h * M + this.lift, s.d * M * .5, .3);
+    const half = s.w * M / 2; this.ub.uPot.value.set(half + .38, .3, .25, P.potted_plant_02 && this.props && this.cam.aspect >= 1 ? 1 : 0); this.rug.visible = this.props && s.type !== 'closet'; this.rug.scale.x = Math.min(1.15, Math.max(.8, s.w / 2000)); put('potted_plant_02', this.cam.aspect >= 1, half + .38, 0, .3, 2.2); put('ceramic_vase_01', s.h < 1500 && (!this.hasTv || s.w >= 1800), -half + (this.hasTv ? .2 : Math.min(.34, half * .4)), s.h * M + this.lift, s.d * M * .5, .3);
   }
 
   // 널 한 장: 모서리를 1.2mm 굴리고, 결 방향에 맞춰 실제 크기로 무늬를 편다. grain: 결이 흐르는 축
@@ -144,10 +149,15 @@ export class Stage {
 
   build(s, p) {
     if (this.busy) { this.later = [s, p]; return; }
-    this.s = s; this.p = p; this.gc = new Map(); this.sd = 1; this.jar = 0; this.bk = 0; this.ply = s.mat === 'birch'; this.cur = this.mat[s.mat]; this.sc = { birch: [1, 1], oak: [1.83, 1.83], walnut: [1.8, 1.8] }[s.mat] ?? [.6, 1.8];
+    this.need(s.mat); this.s = s; this.p = p; this.gc = new Map(); this.sd = 1; this.jar = 0; this.bk = 0; this.ply = s.mat === 'birch'; this.cur = this.mat[s.mat]; this.sc = { birch: [1, 1], oak: [1.83, 1.83], walnut: [1.8, 1.8] }[s.mat] ?? [.6, 1.8];
     const old = this.cab; this.cab = new THREE.Group(); this.scene.add(this.cab); if (old) { this.scene.remove(old); old.traverse(o => o.geometry?.dispose()); }
     const G = this.cab, W = s.w * M, D = s.d * M, t = T * M, hb = p.hb * M, hc = p.hc * M, H = s.h * M, cw = p.cw * M, rh = p.rh * M, X = x => x * M - W / 2, e = .0004;
     const lift = s.base === 'wall' ? Math.max(.35, Math.min(1.05, 1.95 - H)) : 0; G.position.y = lift; G.position.z = -.002; this.lift = lift;
+    // 붙박이장은 벽과 벽 사이, 천장 아래에 짜 넣은 모습으로: 양옆 벽, 천장, 천장 틈을 막는 마감판(휠라)
+    if (s.type === 'closet') { this.nicheM ??= this.std({ color: 0xebe9e4, roughness: .92, envMapIntensity: .5 }); const C = (s.h <= 2270 ? 2300 : s.h + 30) * M, fz = D + (s.slide ? .09 : t + .004), bx = (w, h, d, x, y, z, m, sh = true) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = sh; o.receiveShadow = true; G.add(o); return o; };
+      for (const k of [-1, 1]) bx(.12, C, fz, k * (W / 2 + .06), C / 2, fz / 2, this.nicheM);
+      this.ceilM ??= this.std({ color: 0xe6e4df, emissive: 0xb9b7b1, emissiveIntensity: .55, roughness: .95, envMapIntensity: .2 }); { const c = new THREE.Mesh(new THREE.PlaneGeometry(W + 8, 9), this.ceilM); c.rotation.x = Math.PI / 2; c.position.set(0, C, 4.5); c.receiveShadow = true; G.add(c); } // 아래에서만 보이는 천장: 카메라가 위로 가면 사라진다
+      if (C - H > .004) bx(W - .004, C - H - .002, t, 0, H + (C - H) / 2, D + t / 2 + .0015, this.cur); }
     this.ub.uBox.value.set(W / 2, lift + hb, lift + hb + hc, D); this.ub.uCell.value.set(cw, rh, t, 0); this.ub.uGrid.value.x = p.split ? (p.xs[p.at] - T) * M - t * 1.5 : 99;
     const was = new Map(this.moving.map(m => [m.k, m.v])); this.moving = [];
     const ends = p.split ? [[0, p.xs[p.at - 1] + p.cw + T], [p.xs[p.at] - T, s.w]] : [[0, s.w]];
@@ -167,12 +177,13 @@ export class Stage {
       const k = s.cells[r][c], cx = X(p.xs[c]) + cw / 2, y0 = p.ys[r] * M, cy = y0 + rh / 2, id = r + ',' + c;
       const hb_ = new THREE.Mesh(new THREE.BoxGeometry(cw + t, rh + t, D * .25), new THREE.MeshBasicMaterial()); hb_.position.set(cx, cy, D * .88); hb_.userData = { r, c }; this.cells.add(hb_); this.hit.push(hb_);
       if (k === 'open') { this.fill(G, cx, y0, cw, rh, D, r * 31 + c * 7 + 3, r, c); continue; }
-      const z = D - t / 2 - .0012, fh = rh - .004, grain = 'y';
-      if (k === 'door') {
-        const lw = (cw - .004 - (p.leaves - 1) * .003) / p.leaves;
+      if (s.type === 'closet') { this.inside(G, k, cx, y0, cw, rh, D, t, c); }
+      const J = s.type === 'closet', z = J ? D + t / 2 + .0015 : D - t / 2 - .0012, fh = J ? rh + 2 * t - .004 : rh - .004, grain = 'y', cwD = J ? cw + t - .003 : cw;
+      if (J && s.slide) { /* 슬라이딩 문은 칸 반복이 끝난 뒤 한꺼번에 단다 */ } else if (k === 'door' || s.type === 'closet') {
+        const lw = (cwD - .004 - (p.leaves - 1) * .003) / p.leaves;
         for (let i = 0; i < p.leaves; i++) {
-          const left = p.leaves === 2 ? i === 0 : c % 2 === 0, g = new THREE.Group(), hx = p.leaves === 2 ? (i ? cw / 2 - .002 : -cw / 2 + .002) : (left ? -cw / 2 + .002 : cw / 2 - .002);
-          g.position.set(cx + hx, cy, z + t / 2); const sg = left ? 1 : -1, hy = rh > .5 ? 0 : fh / 2 - .05; this.front(lw, fh, t, sg * lw / 2, 0, -t / 2, g, 900 + c * 3 + i, cy, s.hand === 'cut' && [sg * (lw / 2 - .045), hy]);
+          const left = p.leaves === 2 ? i === 0 : c % 2 === 0, g = new THREE.Group(), hx = p.leaves === 2 ? (i ? cwD / 2 - .002 : -cwD / 2 + .002) : (left ? -cwD / 2 + .002 : cwD / 2 - .002);
+          g.position.set(cx + hx, cy, z + t / 2); const sg = left ? 1 : -1, hy = rh > .5 ? 0 : fh / 2 - .05; this.front(lw, fh, t, sg * lw / 2, 0, -t / 2, g, 900 + c * 3 + i, cy, !J && s.hand === 'cut' && [sg * (lw / 2 - .045), hy]); if (J && s.hand === 'cut') { const q = new THREE.Mesh(new RoundedBoxGeometry(.016, .5, .005, 2, .0015), this.zinc); q.position.set(sg * (lw - .03), hy, .0015); q.castShadow = true; g.add(q); }
           if (s.hand === 'bar') this.handle(g, 'bar', sg * (lw - .045), hy, lw, 'v', fh);
           for (const q of fh > .9 ? [-1, 0, 1] : [-1, 1]) {
             // 경첩: 문에는 컵과 날개, 몸통에는 받침판과 팔
@@ -204,6 +215,22 @@ export class Stage {
         this.moving.push({ k: id, id, o: g, v: was.get(id) ?? 0, set: v => { g.position.z = v * D * .62; } });
       }
     }
+    if (s.type === 'closet' && s.slide) {
+      // 슬라이딩 문: 두 줄 레일(앞·뒤)에 큰 문을 번갈아 걸고, 이웃 문과 4cm 겹친다
+      const np = slides(s), ov = .04, pw = (W + ov * (np - 1)) / np, ph = H - hb - .008, cy = hb + .004 + ph / 2, rail = y => { const r = new THREE.Mesh(new RoundedBoxGeometry(W, .022, .078, 2, .003), this.zinc); r.position.set(0, y, D + .039); r.castShadow = r.receiveShadow = true; G.add(r); };
+      rail(H - .011); rail(hb + .002);
+      for (let i = 0; i < np; i++) {
+        const x0 = -W / 2 + pw / 2 + i * (pw - ov), zt = D + (i % 2 ? .022 : .058), g = new THREE.Group(); g.position.set(x0, cy, zt); G.add(g);
+        this.front(pw - .002, ph - .02, t, 0, 0, 0, g, 950 + i * 5, cy, false);
+        for (const q of [-1, 1]) { const e = new THREE.Mesh(new RoundedBoxGeometry(.012, ph - .02, t + .006, 2, .002), this.zinc); e.position.set(q * (pw / 2 - .007), 0, 0); e.castShadow = e.receiveShadow = true; g.add(e); } // 문 양옆 알루미늄 테: 겹친 두 문이 한 판으로 보이지 않게
+        const gx = (i < np / 2 ? 1 : -1) * (pw / 2 - .05);
+        if (s.hand === 'bar') this.handle(g, 'bar', gx, 0, pw, 'v', ph, t / 2);
+        else if (s.hand === 'cut') { const q = new THREE.Mesh(new RoundedBoxGeometry(.016, .62, .004, 2, .0015), this.zinc); q.position.set(gx, 0, t / 2 + .001); q.castShadow = true; g.add(q); }
+        const ids = []; for (let c = 0; c < s.cols; c++) { const cx = X(p.xs[c]) + cw / 2; if (cx >= x0 - pw / 2 && cx <= x0 + pw / 2) ids.push('0,' + c); }
+        const dir = i < np - 1 ? 1 : -1, sh = pw - ov;
+        this.moving.push({ k: 'sl' + i, id: 'sl' + i, ids, o: g, v: was.get('sl' + i) ?? 0, set: v => { if (this.shot || this.open) { g.visible = true; g.position.x = x0 + (i % 2 ? dir * v * sh : 0); } else { g.visible = true; g.position.x = x0 + dir * v * sh; } } });
+      }
+    }
     for (const m of this.moving) this.bake(m.o); this.bake(G, new Set(this.moving.map(m => m.o)));
     this.moving.forEach(m => m.set(m.v)); this.gc.forEach(g => g.dispose()); this.place(); this.dims(); this.aim(); this.dirty();
   }
@@ -212,6 +239,50 @@ export class Stage {
     if (kind === 'cut') { const o = new THREE.Group(), c = new THREE.Mesh(new THREE.CircleGeometry(.0155, 40), this.dark), rg = new THREE.Mesh(new THREE.TorusGeometry(.0158, .0012, 8, 48), this.cur[1]); c.position.z = .0004; o.add(c, rg); o.position.set(x, y, z + .0004); rg.receiveShadow = true; g.add(o); }
   }
   // 빈칸에 크기를 가늠할 물건을 둔다
+  // 붙박이장 칸 안: 옷봉, 선반, 속서랍, 걸린 옷과 개킨 옷
+  inside(G, k, cx, y0, cw, rh, D, t, c) {
+    const e = .0004, dz = D - t - .03, top = y0 + rh, shelf = y => this.mesh(cw - e, t, dz - .006, cx, y, (dz - .006) / 2 + .006, 'x', G);
+    const rod = (y, len) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(.0125, .0125, cw - .006, 24), this.zinc); if (this.s.d < 550) { o.rotation.x = Math.PI / 2; o.scale.y = dz * .86 / (cw - .006); } else o.rotation.z = Math.PI / 2; o.position.set(cx, y, dz * .5); o.castShadow = o.receiveShadow = true; G.add(o); for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .008, 24), this.zinc); m.rotation.z = Math.PI / 2; m.position.set(cx + sx * (cw / 2 - .004), y, dz * .5); G.add(m); } if (this.props) this.clothes(G, cx, y, cw, dz * .5, len, c * 17 + Math.round(y * 100)); };
+    const topY = top - .34;
+    if (k === 'shelf') { const n = 5; for (let i = 1; i <= n; i++) { const y = y0 + rh * i / (n + 1); shelf(y); if (this.props) this.stack(G, cx, y + t / 2, cw, dz, c * 13 + i); } return; }
+    shelf(topY); if (this.props) this.stack(G, cx, topY + t / 2, cw, dz, c * 7 + 1);
+    if (k === 'long') { const y = topY - t / 2 - .055; rod(y, Math.min(1.15, y - y0 - .12)); return; }
+    if (k === 'short') { const mid = y0 + rh * .47; shelf(mid); const y1 = topY - t / 2 - .055, y2 = mid - t / 2 - .055; rod(y1, Math.min(.7, y1 - mid - .08)); rod(y2, Math.min(.7, y2 - y0 - .08)); return; }
+    if (k === 'drawer') {
+      const fh = .2, gap = .004, n = 3, inset = .028, fw = cw - 2 * inset;
+      for (let i = 0; i < n; i++) { const y = y0 + .012 + fh / 2 + i * (fh + gap); this.mesh(fw, fh, t, cx, y, dz - t / 2, 'y', G); const h = new THREE.Mesh(new RoundedBoxGeometry(fw * .34, .012, .006, 2, .002), this.dark); h.position.set(cx, y + fh / 2 - .03, dz + .002); G.add(h); this.mesh(fw - .02, fh - .03, dz - .05, cx, y, (dz - .05) / 2 + .02, 'z', G, this.inner); }
+      const sy = y0 + .012 + n * (fh + gap) + t / 2; shelf(sy); const y = topY - t / 2 - .055; rod(y, Math.min(.95, y - sy - .08));
+    }
+  }
+  clothes(G, cx, y, cw, z, len, sd) {
+    const pal = [0xe8e4da, 0x2c333b, 0x6d7a84, 0xb9a88c, 0x7b3a2c, 0xd4d2cc, 0x3d4a5c, 0x9c9488, 0x1e2124];
+    this.cm ??= pal.map(q => this.std({ color: q, roughness: .92, envMapIntensity: .3 })); this.hg ??= this.std({ color: 0x6b5a48, roughness: .5 });
+    if (this.s.d < 550) { // 얕은 장: 앞으로 당겨 거는 봉에 옷을 정면으로 건다
+      let zz = 2 * z - .05, i = 0;
+      while (zz > .05 && i < 20) { const th = .014 + .03 * hash(sd + i * 2.3), L = len * (.62 + .38 * hash(sd + i * 1.9)), w = Math.min(.4, cw - .09), o = new THREE.Mesh(this.garment(w, L, th, hash(sd + i * 3.9)), this.cm[Math.floor(hash(sd + i * 5.7) * pal.length)]); o.position.set(cx, y - .045, zz); o.castShadow = o.receiveShadow = true; G.add(o); const hgr = new THREE.Mesh(new THREE.BoxGeometry(w * .92, .012, .006), this.hg); hgr.position.set(cx, y - .04, zz + th / 2); G.add(hgr); zz -= th + .014 + .03 * hash(sd + i * 7.1); i++; }
+      return;
+    }
+    let x = cx - cw / 2 + .045, i = 0;
+    while (x < cx + cw / 2 - .06 && i < 30) {
+      const th = .014 + .03 * hash(sd + i * 2.3), L = len * (.62 + .38 * hash(sd + i * 1.9)), w = .4 + .05 * hash(sd + i * 4.1);
+      const o = new THREE.Mesh(this.garment(w, L, th, hash(sd + i * 3.9)), this.cm[Math.floor(hash(sd + i * 5.7) * pal.length)]);
+      o.rotation.y = Math.PI / 2; o.position.set(x, y - .045, z); o.castShadow = o.receiveShadow = true; G.add(o);
+      const hgr = new THREE.Mesh(new THREE.BoxGeometry(.006, .012, w * .92), this.hg); hgr.position.set(x + th / 2, y - .04, z); G.add(hgr);
+      const hk = new THREE.Mesh(new THREE.TorusGeometry(.016, .0018, 6, 16, Math.PI * 1.3), this.zinc); hk.rotation.y = Math.PI / 2; hk.position.set(x + th / 2, y + .002, z); G.add(hk);
+      x += th + .012 + .03 * hash(sd + i * 7.1); i++;
+    }
+  }
+  // 옷걸이에 걸린 옷 한 벌: 어깨가 비스듬하고 아래로 살짝 퍼지며, 가장자리는 둥글게
+  garment(w, L, th, k) {
+    const h = w / 2, sl = .045 + .02 * k, fl = 1 + .06 * k, sh = new THREE.Shape();
+    sh.moveTo(-.035, 0); sh.quadraticCurveTo(-h * .5, -.008, -h, -sl); sh.lineTo(-h * fl, -L); sh.quadraticCurveTo(0, -L - .012, h * fl, -L); sh.lineTo(h, -sl); sh.quadraticCurveTo(h * .5, -.008, .035, 0); sh.closePath();
+    const bv = Math.min(th * .45, .012), g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(.002, th - 2 * bv), bevelEnabled: true, bevelThickness: bv, bevelSize: bv * .8, bevelSegments: 3, curveSegments: 10 });
+    g.translate(0, 0, -th / 2 + bv); return g;
+  }
+  stack(G, cx, y, cw, dz, sd) {
+    this.cm ??= [0xe8e4da, 0x2c333b, 0x6d7a84, 0xb9a88c, 0x7b3a2c, 0xd4d2cc, 0x3d4a5c, 0x9c9488, 0x1e2124].map(q => this.std({ color: q, roughness: .92, envMapIntensity: .3 }));
+    const n = Math.max(1, Math.floor((cw - .04) / .32)); for (let j = 0; j < n; j++) { if (hash(sd + j * 3.3) < .25) continue; const h = 2 + Math.floor(hash(sd + j) * 3), x = cx - cw / 2 + .03 + (j + .5) * (cw - .06) / n; let yy = y; for (let i = 0; i < h; i++) { const th = .035 + .02 * hash(sd + j + i * 1.3), o = new THREE.Mesh(new RoundedBoxGeometry(Math.min(.27, (cw - .06) / n - .02), th, .28, 3, .012), this.cm[Math.floor(hash(sd + j * 2 + i * 5.1) * 9)]); o.position.set(x + (hash(sd + i) - .5) * .01, yy + th / 2, dz * .5); o.castShadow = o.receiveShadow = true; G.add(o); yy += th; } }
+  }
   fill(G, cx, y0, cw, rh, D, sd, r, c) {
     if (!this.props) return; const tall = this.s.h >= 1900 && this.s.cols <= 3, k = tall ? [.6, .8, .85][c % 3] : hash(sd), pal = [0xe6e2d8, 0x2f3a44, 0x8c3b2e, 0xc9b79a, 0x5b6b73, 0xd8d8d4, 0x1f2528, 0x9aa7a6, 0xb2643c, 0x3f5573];
     this.bm ??= pal.map(q => this.std({ color: q, roughness: .78, envMapIntensity: .4 })); this.pg ??= this.std({ color: 0xe9e3d4, roughness: .95 });
@@ -270,7 +341,7 @@ export class Stage {
 
   size() { const b = this.box.getBoundingClientRect(); if (!b.width || this.busy) return; this.w = b.width; this.h = b.height; const r = this.R, dpr = Math.min(devicePixelRatio, this.small ? 1.75 : 1.5, Math.sqrt((this.small ? 9e5 : 1.5e6) / (b.width * b.height))); r.setPixelRatio(dpr); r.setSize(b.width, b.height, false); this.cam.aspect = b.width / b.height; const W = Math.round(b.width * dpr), H = Math.round(b.height * dpr); this.W = W; this.H = H; [this.rt, this.a, this.b, this.lv].forEach(x => x.setSize(W, H)); this.q = 0; this.res(this.slow ? .7 : 1); this.place(); this.aim(true); this.dirty(); }
   aim(now) {
-    if (!this.s) return; const s = this.s, W = s.w * M, H = s.h * M, y = this.lift, portrait = this.cam.aspect < 1, tx = portrait ? 0 : .13, ew = W + (portrait ? .42 : 1.25), eh = Math.max(H + y + (this.hasTv ? .8 : 0), 1) + (portrait ? .42 : .5);
+    if (!this.s) return; const s = this.s, W = s.w * M, H = s.h * M, y = this.lift, portrait = this.cam.aspect < 1, tx = portrait ? 0 : .13, ew = W * (s.type === 'closet' ? 1.14 : 1) + (portrait ? .42 : 1.25), eh = Math.max(H + y + (this.hasTv ? .8 : 0), 1) + (portrait ? .42 : .5);
     const f = Math.tan(this.cam.fov * Math.PI / 360), dist = Math.max(eh / 2 / f, ew / 2 / f / this.cam.aspect) + s.d * M;
     const ty = this.hasTv ? (H + .74) / 2 + .02 : portrait ? (H + y) / 2 + .02 : s.base === 'wall' ? y + H / 2 - .12 : Math.max((H + y) / 2 + .05, .52), cur = this.ctl, dir = this.want ? this.want.clone() : this.went ? this.cam.position.clone().sub(cur.target).normalize() : V(.36, .09, 1).normalize(); this.went = true;
     this.goal = { t: V(tx, ty, .15), d: dist, dir }; cur.minDistance = 1.2; cur.maxDistance = dist * 1.15; if (now || !this.ready1) { this.ready1 = true; cur.target.copy(this.goal.t); this.cam.position.copy(this.goal.t).addScaledVector(dir, dist); this.cam.updateProjectionMatrix(); cur.update(); this.goal = null; }
@@ -311,7 +382,7 @@ gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5
     if (this.goal) { const g = this.goal, k = 1 - Math.exp(-dt * 7), c = this.ctl; c.target.lerp(g.t, k); const d = this.cam.position.distanceTo(c.target), nd = d + (g.d - d) * k, dn = this.cam.position.clone().sub(c.target).normalize().lerp(g.dir, k).normalize(); this.cam.position.copy(c.target).addScaledVector(dn, nd); if (Math.abs(g.d - nd) < .002 && c.target.distanceTo(g.t) < .002 && dn.distanceTo(g.dir) < .002) this.goal = null; this.dirty(); }
     this.ctl.update();
     this.near();
-    for (const m of this.moving) { const to = this.open ? 1 : this.hov === m.id || this.peek === m.id ? .22 : 0; if (Math.abs(m.v - to) > .001) { m.v += (to - m.v) * (1 - Math.exp(-dt * 7)); if (Math.abs(m.v - to) <= .001) m.v = to; m.set(m.v); this.dirty(); } }
+    for (const m of this.moving) { const pk = m.ids ? m.ids.includes(this.peek) : this.peek === m.id, hv = m.ids ? m.ids.includes(this.hov) : this.hov === m.id, to = this.open ? 1 : pk && this.s?.type === 'closet' ? 1 : hv || pk ? .22 : 0; if (Math.abs(m.v - to) > .001) { m.v += (to - m.v) * (1 - Math.exp(-dt * 7)); if (Math.abs(m.v - to) <= .001) m.v = to; m.set(m.v); this.dirty(); } }
     const ms = dt * 1000;
     if (this.move) { this.move = false; this.late = this.was && ms > 38 ? (this.late ?? 0) + 1 : 0; this.was = true; if (this.late > 5) { this.slow = 1; this.res(.7); } this.quick(); this.show(true, 0); this.paint = false; return; }
     this.was = false; if (this.n >= this.max && !this.paint) return; this.paint = false;
@@ -320,13 +391,14 @@ gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5
   }
   lit(w, h) { const g = this.R.getContext(), b = new Uint8Array(4); let n = 0; for (const [x, y] of [[.1, .9], [.5, .9], [.9, .9], [.1, .5], [.5, .5], [.9, .5]]) { g.readPixels(x * w | 0, y * h | 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); if (b[0] + b[1] + b[2] > 24) n++; } return n > 2; }
   // 견적서에 넣을 사진: 정해진 각도와 비율로 따로 찍고 화면은 원래대로 돌려놓는다
+  // 붙박이장은 문을 연 모습으로 찍어 고른 안 구성이 견적서에 보이게
   async still(w = 1200, h = 600, N = 32) {
     if (this.busy || this.dead) return null; this.busy = true;
     const c = this.ctl, keep = [this.w, this.h, this.W, this.H, this.cam.position.clone(), c.target.clone(), this.went, this.goal], vs = this.moving.map(m => m.v), R = this.R, pr = R.getPixelRatio();
     const fit = (a, b, W, H, d) => { this.w = a; this.h = b; this.W = W; this.H = H; R.setPixelRatio(d); R.setSize(a, b, false); this.cam.aspect = a / b; [this.rt, this.a, this.b, this.lv].forEach(x => x.setSize(W, H)); this.q = 0; this.res(this.slow ? .7 : 1); };
-    this.moving.forEach(m => { m.v = 0; m.set(0); }); fit(w, h, w, h, 1); const want = this.want; this.want = null; this.went = false; this.place(); this.aim(true); let out = null;
+    const ov = this.s?.type === 'closet' ? .62 : 0, op = [this.open, this.peek, this.hov]; if (ov) { this.open = true; this.shot = true; this.peek = this.hov = null; } this.moving.forEach(m => { m.v = ov; m.set(ov); }); fit(w, h, w, h, 1); const want = this.want; this.want = null; this.went = false; this.place(); this.aim(true); let out = null;
     // 드물게 사진이 통째로 검게 나온 적이 있어, 찍은 자리에서 확인하고 검으면 처음부터 다시 찍는다
     for (let z = 0; z < 3 && !out && !this.dead; z++) { this.n = 0; while (this.n < N) { this.pass(); this.pass(); await new Promise(r => setTimeout(r, 16)); } this.show(false); if (this.lit(w, h)) out = this.cv.toDataURL('image/jpeg', .9); }
-    this.moving.forEach((m, i) => { m.v = vs[i]; m.set(vs[i]); }); fit(keep[0], keep[1], keep[2], keep[3], pr); c.minDistance = 1.2; this.cam.position.copy(keep[4]); c.target.copy(keep[5]); this.went = true; this.want = want; this.cam.updateProjectionMatrix(); c.maxDistance = 20; c.update(); this.place(); this.aim(); if (!keep[7]) this.goal = null; this.dirty(); this.busy = false; if (this.later) { const a = this.later; this.later = null; this.build(...a); } this.size(); return out;
+    [this.open, this.peek, this.hov] = op; this.shot = false; this.moving.forEach((m, i) => { m.v = vs[i]; m.set(vs[i]); }); fit(keep[0], keep[1], keep[2], keep[3], pr); c.minDistance = 1.2; this.cam.position.copy(keep[4]); c.target.copy(keep[5]); this.went = true; this.want = want; this.cam.updateProjectionMatrix(); c.maxDistance = 20; c.update(); this.place(); this.aim(); if (!keep[7]) this.goal = null; this.dirty(); this.busy = false; if (this.later) { const a = this.later; this.later = null; this.build(...a); } this.size(); return out;
   }
 }
