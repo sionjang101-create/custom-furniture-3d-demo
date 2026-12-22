@@ -35,7 +35,7 @@ export const JMATS = { chalk: { name: '화이트 · LPM', note: '가장 많이 �
 export const isJ = s => s.type === 'closet';
 export const matInfo = s => (isJ(s) ? JMATS : MATS)[s.mat];
 export const LIM = { w: [600, 3000], h: [380, 2400], d: [280, 450] };
-export const JLIM = { w: [900, 4800], h: [2100, 2400], d: [450, 650] };
+export const JLIM = { w: [900, 4260], h: [2100, 2400], d: [450, 650] };
 export const lim = s => isJ(s) ? JLIM : LIM;
 export const ja = s => Math.ceil((s.w - 5) / 300); // 자 수: 300mm마다 1자, 남는 몇 mm는 버린다
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -105,12 +105,13 @@ export function parts(s, p = plan(s)) {
   add('선반', s.d - 6, p.cw - .5, s.cols * (s.rows - 1), T, s.mat, '앞');
   backs(s, p).forEach((l, i, a) => add(a.length > 1 ? `뒤판 ${'가나다라'[i]}` : '뒤판', l, p.hc - 12, 1, 6, 'back'));
   if (isJ(s)) {
-    const k = s.cells[0], n = x => k.filter(v => v === x).length, sh = n('long') + n('short') + n('drawer') + n('shelf') * 5 + n('drawer');
-    add('문', (p.cw - 4 - (p.leaves - 1) * 3) / p.leaves, p.rh - 4, s.cols * p.leaves, T, s.mat, '네 변');
-    add('선반', s.d - 6 - 40, p.cw - .5, sh, T, s.mat, '앞');
+    const k = s.cells[0], n = x => k.filter(v => v === x).length, sh = n('long') + n('short') * 2 + n('drawer') + n('shelf') * 5 + n('drawer');
+    if (s.slide) { const m = slides(s); add('슬라이딩 문(테 포함)', (s.w + 40 * (m - 1)) / m - 2, p.hc - 28, m, T, s.mat, '네 변'); }
+    else add('문(몸통 덮는 방식)', (p.cw + T - 7 - (p.leaves - 1) * 3) / p.leaves, p.rh + 2 * T - 4, s.cols * p.leaves, T, s.mat, '네 변');
+    add('선반', s.d - T - 36, p.cw - .5, sh, T, s.mat, '앞');
     const nw = n('drawer') * 3, bh = 160;
-    add('속서랍 앞판', p.cw - 60, 200, nw, T, s.mat, '네 변');
-    add('서랍 옆널', bh, s.d - 110, nw * 2, 12, 'box'); add('서랍 앞뒤널', bh, p.cw - 60 - 26 - 24, nw * 2, 12, 'box'); add('서랍 바닥', s.d - 116, p.cw - 60 - 32, nw, 6, 'box');
+    add('서랍 옆 받침판', s.d - T - 36, 623, n('drawer') * 2, T, s.mat, '앞'); add('속서랍 앞판', p.cw - 2 * T - 4, 200, nw, T, s.mat, '네 변');
+    add('서랍 옆널', bh, s.d - 110, nw * 2, 12, 'box'); add('서랍 앞뒤널', bh, p.cw - 2 * T - 26 - 24, nw * 2, 12, 'box'); add('서랍 바닥', s.d - 116, p.cw - 2 * T - 32, nw, 6, 'box');
     const m = p.split ? 2 : 1, w = (s.w - 80) / m; add('받침 앞뒤', 60, w, 2 * m, T, s.mat, '아래'); add('받침 가로대', 60, s.d - 118, m * (Math.max(1, Math.ceil(w / 600)) + 1));
     return L;
   }

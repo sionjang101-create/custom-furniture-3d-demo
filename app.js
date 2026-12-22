@@ -2,7 +2,8 @@ import { tidy, plan, quote, checks, bounds, canBe, won, MATS, BASES, HANDS, RATE
 const $ = q => document.querySelector(q), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const ic = { open: '<path d="M2 2h38v28H2z"/>', door: '<path d="M2 2h38v28H2zM21 2v28M17 14v5M25 14v5"/>', drawer: '<path d="M2 2h38v28H2zM2 16h38M18 8h6M18 22h6"/>' };
 const KIND = { open: '열린 칸', door: '문', drawer: '서랍' };
-Object.assign(ic, { long: '<path d="M2 2h38v28H2zM2 7h38M6 10h30"/><path d="M12 10v17M20 10v15M28 10v18"/>', short: '<path d="M2 2h38v28H2zM2 6h38M6 8h30M6 18h30"/><path d="M13 8v8M23 8v7M13 18v9M27 18v8"/>', shelf: '<path d="M2 2h38v28H2zM2 8h38M2 14h38M2 20h38M2 26h38"/>', drawer: '<path d="M2 2h38v28H2zM2 6h38M6 9h30M2 18h38M2 24h38M18 21h6M18 27h6"/><path d="M14 9v7M24 9v6"/>' });
+const icon = x => ic[isJ(s) && x === 'drawer' ? 'jdrawer' : x];
+Object.assign(ic, { long: '<path d="M2 2h38v28H2zM2 7h38M6 10h30"/><path d="M12 10v17M20 10v15M28 10v18"/>', short: '<path d="M2 2h38v28H2zM2 6h38M6 8h30M6 18h30"/><path d="M13 8v8M23 8v7M13 18v9M27 18v8"/>', shelf: '<path d="M2 2h38v28H2zM2 8h38M2 14h38M2 20h38M2 26h38"/>', jdrawer: '<path d="M2 2h38v28H2zM2 6h38M6 9h30M2 18h38M2 24h38M18 21h6M18 27h6"/><path d="M14 9v7M24 9v6"/>' });
 const KK = () => isJ(s) ? INNER : KIND, JC = { long: 'l', short: 's', shelf: 'f', drawer: 'x' };
 const rows = (...a) => a.map(r => [...r].map(c => ({ o: 'open', d: 'door', w: 'drawer' })[c]));
 const PRE = {
@@ -68,7 +69,7 @@ function choose(id) {
   if (!id) return close(); sel = id; const [r, c] = id.split(',').map(Number), p = plan(s), k = s.cells[r][c];
   stage.mark(id); stage.peek = id; $('#hint').classList.add('off'); $('#popT').textContent = isJ(s) ? `왼쪽에서 ${c + 1}번째 문짝 칸\n폭 ${Math.round(p.cw)} mm · 안을 고르세요` : `왼쪽에서 ${c + 1}번째, 위에서 ${r + 1}번째\n${Math.round(p.cw)} × ${Math.round(p.rh)} mm`;
   const gap = x => { if (x === k) return '지금'; const z = { ...s, cells: s.cells.map(a => [...a]) }; z.cells[r][c] = x; const d = quote(z).total - q.total, m = Math.round(Math.abs(d) / 10000); return m ? `${d < 0 ? '−' : '+'} 약 ${m}만원` : '거의 같음'; };
-  let why = ''; $('#kinds').replaceChildren(...Object.keys(KK()).map(x => { const can = canBe(x, p), b = el(`<button type="button" aria-pressed="${x === k}"><svg viewBox="0 0 42 32" aria-hidden="true">${ic[x]}</svg>${KK()[x]}<small>${gap(x)}</small></button>`); if (can !== true) { b.disabled = true; why = can; } b.onclick = () => { s.cells[r][c] = x; pre = ''; draw(); choose(id); }; return b; }));
+  let why = ''; $('#kinds').replaceChildren(...Object.keys(KK()).map(x => { const can = canBe(x, p), b = el(`<button type="button" aria-pressed="${x === k}"><svg viewBox="0 0 42 32" aria-hidden="true">${icon(x)}</svg>${KK()[x]}<small>${gap(x)}</small></button>`); if (can !== true) { b.disabled = true; why = can; } b.onclick = () => { s.cells[r][c] = x; pre = ''; draw(); choose(id); }; return b; }));
   $('#pop .why')?.remove(); if (why) $('#kinds').after(el(`<p class="why">${why}</p>`)); $('#pop').hidden = false; spot();
 }
 function close() { sel = null; $('#pop').hidden = true; if (stage) { stage.mark(null); stage.peek = null; } }

@@ -249,8 +249,8 @@ export class Stage {
     if (k === 'long') { const y = topY - t / 2 - .055; rod(y, Math.min(1.15, y - y0 - .12)); return; }
     if (k === 'short') { const mid = y0 + rh * .47; shelf(mid); const y1 = topY - t / 2 - .055, y2 = mid - t / 2 - .055; rod(y1, Math.min(.7, y1 - mid - .08)); rod(y2, Math.min(.7, y2 - y0 - .08)); return; }
     if (k === 'drawer') {
-      const fh = .2, gap = .004, n = 3, inset = .028, fw = cw - 2 * inset;
-      for (let i = 0; i < n; i++) { const y = y0 + .012 + fh / 2 + i * (fh + gap); this.mesh(fw, fh, t, cx, y, dz - t / 2, 'y', G); const h = new THREE.Mesh(new RoundedBoxGeometry(fw * .34, .012, .006, 2, .002), this.dark); h.position.set(cx, y + fh / 2 - .03, dz + .002); G.add(h); this.mesh(fw - .02, fh - .03, dz - .05, cx, y, (dz - .05) / 2 + .02, 'z', G, this.inner); }
+      const fh = .2, gap = .004, n = 3, inset = t + .002, fw = cw - 2 * inset; for (const q of [-1, 1]) this.mesh(t, .623, dz - .006, cx + q * (cw / 2 - t / 2), y0 + .3115, (dz - .006) / 2 + .006, 'z', G);
+      for (let i = 0; i < n; i++) { const y = y0 + .012 + fh / 2 + i * (fh + gap); this.mesh(fw, fh, t, cx, y, dz - t / 2, 'y', G); const h = new THREE.Mesh(new RoundedBoxGeometry(fw * .34, .012, .006, 2, .002), this.dark); h.position.set(cx, y + fh / 2 - .03, dz + .002); G.add(h); this.mesh(fw - .022, fh - .03, dz - .05, cx, y, (dz - .05) / 2 + .02, 'z', G, this.inner); }
       const sy = y0 + .012 + n * (fh + gap) + t / 2; shelf(sy); const y = topY - t / 2 - .055; rod(y, Math.min(.95, y - sy - .08));
     }
   }
