@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { T, boxH, slides } from './price.js';
+import { T, boxH, slides, slideLen } from './price.js';
 const M = .001, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -180,27 +180,27 @@ export class Stage {
       if (s.type === 'closet') { this.inside(G, k, cx, y0, cw, rh, D, t, c); }
       const J = s.type === 'closet', z = J ? D + t / 2 + .0015 : D - t / 2 - .0012, fh = J ? rh + 2 * t - .004 : rh - .004, grain = 'y', cwD = J ? cw + t - .003 : cw;
       if (J && s.slide) { /* 슬라이딩 문은 칸 반복이 끝난 뒤 한꺼번에 단다 */ } else if (k === 'door' || s.type === 'closet') {
-        const lw = (cwD - .004 - (p.leaves - 1) * .003) / p.leaves;
+        const lw = (cwD - .004 - (p.leaves - 1) * .003) / p.leaves, isD = n => n >= 0 && n < s.cols && (J || s.cells[r][n] === 'door');
         for (let i = 0; i < p.leaves; i++) {
           const left = p.leaves === 2 ? i === 0 : c % 2 === 0, g = new THREE.Group(), hx = p.leaves === 2 ? (i ? cwD / 2 - .002 : -cwD / 2 + .002) : (left ? -cwD / 2 + .002 : cwD / 2 - .002);
-          g.position.set(cx + hx, cy, z + t / 2); const sg = left ? 1 : -1, hy = rh > .5 ? 0 : fh / 2 - .05; this.front(lw, fh, t, sg * lw / 2, 0, -t / 2, g, 900 + c * 3 + i, cy, !J && s.hand === 'cut' && [sg * (lw / 2 - .045), hy]); if (J && s.hand === 'cut') { const q = new THREE.Mesh(new RoundedBoxGeometry(.016, .5, .005, 2, .0015), this.zinc); q.position.set(sg * (lw - .03), hy, .0015); q.castShadow = true; g.add(q); }
+          g.position.set(cx + hx, cy, z + t / 2); const sg = left ? 1 : -1, hy = rh > .5 ? 0 : fh / 2 - .05; const nb = left ? c - 1 : c + 1, meet = isD(nb) && (p.leaves === 2 || (left ? c % 2 === 0 : c % 2 === 1)), mx = meet ? 1.5 : 1.75; /* 한 칸막이에 마주 달린 두 문은 86도까지만 열어 서로 뚫고 지나가지 않게 */ this.front(lw, fh, t, sg * lw / 2, 0, -t / 2, g, 900 + c * 3 + i, cy, !J && s.hand === 'cut' && [sg * (lw / 2 - .045), hy]); if (J && s.hand === 'cut') { const q = new THREE.Mesh(new RoundedBoxGeometry(.016, .5, .005, 2, .0015), this.zinc); q.position.set(sg * (lw - .03), hy, .0015); q.castShadow = true; g.add(q); }
           if (s.hand === 'bar') this.handle(g, 'bar', sg * (lw - .045), hy, lw, 'v', fh);
-          for (const q of fh > .9 ? [-1, 0, 1] : [-1, 1]) {
+          const nh = fh > 2 ? 5 : fh > 1.6 ? 4 : fh > .9 ? 3 : 2; for (let qi = 0; qi < nh; qi++) { const q = qi * 2 / (nh - 1) - 1;
             // 경첩: 문에는 컵과 날개, 몸통에는 받침판과 팔
             const hy2 = q * (fh / 2 - Math.min(.1, fh * .24)), P = (o, to, x, y, zz, rx = 0, rz = 0) => { o.position.set(x, y, zz); o.rotation.set(rx, 0, rz); o.castShadow = o.receiveShadow = true; to.add(o); }, B = (w, h, d, r = .0015) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), this.zinc), C = (r, h, m = this.zinc) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 26), m), fl = Math.PI / 2, X0 = cx + hx;
             P(C(.0175, .0016), g, sg * .0225, hy2, -t - .0005, fl); P(C(.0142, .0007, this.cupM), g, sg * .0225, hy2, -t - .0014, fl); P(B(.014, .052, .0018), g, sg * .0225, hy2, -t - .0006); for (const k of [-1, 1]) P(C(.0034, .0012), g, sg * .0225, hy2 + k * .021, -t - .0018, fl);
             P(B(.014, .0125, .006), g, sg * .0215, hy2, -t - .0045);
             // 문이 열리고 닫힐 때 컵과 팔을 잇는 링크
             const lk = new THREE.Group(), lb = new THREE.Mesh(new RoundedBoxGeometry(.0034, .0105, 1, 1, .001), this.zinc); lb.castShadow = lb.receiveShadow = true; lk.add(lb); G.add(lk);
-            this.moving.push({ k: id + 'h' + i + q, id, o: lk, v: was.get(id + 'h' + i + q) ?? 0, set: v => { const a = (left ? -1 : 1) * v * 1.75, lx = sg * .0215, lz = -t - .0055, px = X0 + lx * Math.cos(a) + lz * Math.sin(a), pz = z + t / 2 - lx * Math.sin(a) + lz * Math.cos(a), tx = X0 + sg * .0085, tz = D - .032, dx = px - tx, dz = pz - tz; lk.position.set((px + tx) / 2, cy + hy2, (pz + tz) / 2); lk.rotation.y = Math.atan2(dx, dz); lk.scale.z = Math.max(.004, Math.hypot(dx, dz)); } });
+            this.moving.push({ k: id + 'h' + i + q, id, o: lk, v: was.get(id + 'h' + i + q) ?? 0, set: v => { const a = (left ? -1 : 1) * v * mx, lx = sg * .0215, lz = -t - .0055, px = X0 + lx * Math.cos(a) + lz * Math.sin(a), pz = z + t / 2 - lx * Math.sin(a) + lz * Math.cos(a), tx = X0 + sg * .0085, tz = D - .032, dx = px - tx, dz = pz - tz; lk.position.set((px + tx) / 2, cy + hy2, (pz + tz) / 2); lk.rotation.y = Math.atan2(dx, dz); lk.scale.z = Math.max(.004, Math.hypot(dx, dz)); } });
             P(B(.003, .05, .03), G, X0 + sg * .0005, cy + hy2, D - .06); P(B(.011, .0135, .062), G, X0 + sg * .0065, cy + hy2, D - .056); for (const z2 of [.05, .068]) P(C(.0032, .0012, this.cupM), G, X0 + sg * .0125, cy + hy2, D - z2, 0, fl);
           }
-          G.add(g); this.moving.push({ k: id + i, id, o: g, v: was.get(id + i) ?? 0, set: v => { g.rotation.y = (left ? -1 : 1) * v * 1.75; } });
+          G.add(g); this.moving.push({ k: id + i, id, o: g, v: was.get(id + i) ?? 0, set: v => { g.rotation.y = (left ? -1 : 1) * v * mx; } });
         }
         this.mesh(cw - e, .0001 + t * .0 + .001, .001, cx, y0 + .001, .01, 'x', G);
       } else {
         const g = new THREE.Group(); g.position.set(cx, cy, 0); this.front(cw - .004, fh, t, 0, 0, z, g, 900 + c * 3, cy, s.hand === 'cut' && [0, fh / 2 - .045]);
-        const bh = boxH(s, p.rh) * M, bd = D - .06, bw = cw - .026, by = -rh / 2 + .022 + bh / 2, tb = .012, ib = [this.inner, this.mat.birch[1]], pl = this.ply, sc = this.sc; this.ply = true; this.sc = [1, 1];
+        const bh = boxH(s, p.rh) * M, bd = slideLen(s.d - 60) * M, bw = cw - .026, by = -rh / 2 + .022 + bh / 2, tb = .012, ib = [this.inner, this.mat.birch[1]], pl = this.ply, sc = this.sc; this.ply = true; this.sc = [1, 1];
         for (const x of [-bw / 2 + tb / 2, bw / 2 - tb / 2]) this.mesh(tb, bh, bd, x, by, bd / 2 + .02, 'z', g, ib);
         for (const zz of [.02 + tb / 2, .02 + bd - tb / 2]) this.mesh(bw - 2 * tb, bh, tb, 0, by, zz, 'x', g, ib);
         this.mesh(bw - 2 * tb, .006, bd - 2 * tb, 0, by - bh / 2 + .012, .02 + bd / 2, 'x', g, ib); this.ply = pl; this.sc = sc;

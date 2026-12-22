@@ -111,7 +111,7 @@ export function parts(s, p = plan(s)) {
     add('선반', s.d - T - 36, p.cw - .5, sh, T, s.mat, '앞');
     const nw = n('drawer') * 3, bh = 160;
     add('서랍 옆 받침판', s.d - T - 36, 623, n('drawer') * 2, T, s.mat, '앞'); add('속서랍 앞판', p.cw - 2 * T - 4, 200, nw, T, s.mat, '네 변');
-    add('서랍 옆널', bh, s.d - 110, nw * 2, 12, 'box'); add('서랍 앞뒤널', bh, p.cw - 2 * T - 26 - 24, nw * 2, 12, 'box'); add('서랍 바닥', s.d - 116, p.cw - 2 * T - 32, nw, 6, 'box');
+    add('서랍 옆널', bh, slideLen(s.d - 110), nw * 2, 12, 'box'); add('서랍 앞뒤널', bh, p.cw - 2 * T - 26 - 24, nw * 2, 12, 'box'); add('서랍 바닥', slideLen(s.d - 110) - 6, p.cw - 2 * T - 32, nw, 6, 'box');
     const m = p.split ? 2 : 1, w = (s.w - 80) / m; add('받침 앞뒤', 60, w, 2 * m, T, s.mat, '아래'); add('받침 가로대', 60, s.d - 118, m * (Math.max(1, Math.ceil(w / 600)) + 1));
     return L;
   }
@@ -119,7 +119,7 @@ export function parts(s, p = plan(s)) {
   add('문', (p.cw - 4 - (p.leaves - 1) * 3) / p.leaves, p.rh - 4, nd * p.leaves, T, s.mat, '네 변');
   add('서랍 앞판', p.cw - 4, p.rh - 4, nw, T, s.mat, '네 변');
   const bh = boxH(s, p.rh);
-  add('서랍 옆널', bh, s.d - 60, nw * 2, 12, 'box'); add('서랍 앞뒤널', bh, p.cw - 26 - 24, nw * 2, 12, 'box'); add('서랍 바닥', s.d - 66, p.cw - 32, nw, 6, 'box');
+  add('서랍 옆널', bh, slideLen(s.d - 60), nw * 2, 12, 'box'); add('서랍 앞뒤널', bh, p.cw - 26 - 24, nw * 2, 12, 'box'); add('서랍 바닥', slideLen(s.d - 60) - 6, p.cw - 32, nw, 6, 'box');
   if (s.base === 'plinth') { const m = p.split ? 2 : 1, w = (s.w - 80) / m; add('받침 앞뒤', 60, w, 2 * m, T, s.mat, '아래'); add('받침 가로대', 60, s.d - 118, m * (Math.max(1, Math.ceil(w / 600)) + 1)); }
   return L;
 }
@@ -145,6 +145,12 @@ export function quote(s, R = RATES) {
 }
 // 붙박이장은 자 단위로 판다: 자당 단가 × 자 수 + 칸 안 구성 추가 + 손잡이. 배송·설치는 자당 단가에 들어 있다
 // 슬라이딩 문은 칸과 상관없이 큰 문 2~4짝이 두 줄 레일에서 겹쳐 움직인다
+export const slideLen = d => Math.max(200, Math.floor(d / 50) * 50); // 서랍 레일은 5cm 단위로 나온다
+// 슬라이딩 문은 두 줄이라 한 번에 열리는 자리가 왼쪽·가운데·오른쪽뿐이다. 어디에도 다 들어오지 않는 칸을 찾는다
+export function hidden(s, p = plan(s)) {
+  const np = slides(s), pw = (s.w + 40 * (np - 1)) / np, op = np === 2 ? [[0, s.w - pw], [pw, s.w]] : [[0, s.w - 2 * pw], [pw, s.w - pw], [2 * pw, s.w]];
+  return p.xs.map((x, c) => [x, c]).filter(([x]) => !op.some(([a, b]) => x >= a - T - 1 && x + p.cw <= b + T + 1)).map(([, c]) => c);
+}
 export const slides = s => s.w <= 1850 ? 2 : s.w <= 2750 ? 3 : 4;
 function jquote(s, R) {
   const p = plan(s), L = parts(s, p), J = ja(s), k = s.cells[0], n = x => k.filter(v => v === x).length, r = v => Math.round(v / 1000) * 1000;
@@ -164,8 +170,14 @@ const stands = s => Math.hypot(s.h, s.d) <= 2290;
 export function checks(s, q = quote(s)) {
   const p = q.p, o = [];
   if (isJ(s)) {
-    const lw = Math.round((p.cw - 4 - (p.leaves - 1) * 3) / p.leaves);
+    const lw = Math.round((p.cw + T - 7 - (p.leaves - 1) * 3) / p.leaves);
     o.push({ lv: 'info', t: `${q.ja}자(${q.ja * 30}cm 기준)로 계산했어요. 실측 뒤 ±1자 안에서 달라질 수 있어요.` });
+    const hid = s.slide ? hidden(s, p).filter(c => s.cells[0][c] === 'drawer') : [];
+    if (hid.length) {
+      const all = hidden(s, p), free = s.cells[0].map((k, c) => c).filter(c => !all.includes(c) && s.cells[0][c] !== 'drawer'), row = [...s.cells[0]], can = free.length >= hid.length;
+      if (can) hid.forEach((c, i) => { [row[c], row[free[i]]] = [row[free[i]], row[c]]; });
+      o.push({ lv: 'stop', t: `왼쪽에서 ${hid.map(c => c + 1).join(', ')}번째 칸은 슬라이딩 문에 늘 조금 가려서 속서랍이 안 열려요.`, ...(can ? { b: '서랍 칸 옮기기', f: { cells: [row] } } : { b: '여닫이문으로', f: { slide: false } }) });
+    }
     o.push({ lv: 'info', t: s.slide ? `슬라이딩 문 ${slides(s)}짝이라 문 앞 공간이 거의 필요 없어요. 레일 때문에 앞으로 8cm 더 나와요.` : `문을 열려면 앞에 ${lw}mm 넘게 비워 두어야 해요.` });
     if (s.d < 550) o.push({ lv: 'info', t: `깊이 ${s.d}mm는 옷걸이를 옆으로 걸기엔 얕아서, 옷봉 대신 앞쪽으로 당겨 거는 봉을 달아요. 추가 비용은 없어요.` });
     if (s.h >= 2300) o.push({ lv: 'info', t: '천장과의 틈은 같은 색 마감판(휠라)으로 막아 드려요.' });

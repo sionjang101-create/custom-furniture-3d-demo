@@ -60,7 +60,7 @@ function money() {
   q = quote(s); const C = checks(s, q), stop = C.some(c => c.lv === 'stop');
   $('#chk2').replaceChildren(...C.filter(c => c.lv === 'info').map(c => el(`<li>${c.t}</li>`)));
   $('#chk').replaceChildren(...C.slice(0, 3).map(c => { const li = el(`<li class="${c.lv}"><span>${c.t}</span></li>`); if (c.b) { const b = el(`<button type="button">${c.b}</button>`); b.onclick = () => set(c.f); li.append(b); } return li; }));
-  $('#bQuote').disabled = stop; $('#bQuote').textContent = stop ? '크기를 맞춰 주세요' : '견적서 받기'; $('#days').textContent = `영업일 ${q.days}일`; $('#kg').textContent = `약 ${q.kg}kg`; $('#oT').textContent = won(q.total);
+  $('#bQuote').disabled = stop; $('#bQuote').textContent = stop ? '빨간 안내를 확인해 주세요' : '견적서 받기'; $('#days').textContent = `영업일 ${q.days}일`; $('#kg').textContent = `약 ${q.kg}kg`; $('#oT').textContent = won(q.total);
   cancelAnimationFrame(anim); const a = shown || q.total, t0 = performance.now(), go = t => { const k = Math.min(1, Math.max(0, (t - t0) / 260)), v = a + (q.total - a) * (1 - (1 - k) ** 3); $('#total').textContent = won(k < 1 ? Math.round(v / 1000) * 1000 : q.total); shown = v; if (k < 1) anim = requestAnimationFrame(go); }; go(t0);
 }
 
