@@ -1,4 +1,4 @@
-import { tidy, plan, quote, checks, bounds, canBe, won, MATS, BASES, HANDS, RATES, RATE_NAMES, LIM, INNER, JMATS, isJ, matInfo, lim, slides } from './price.js';
+import { where, tidy, plan, quote, checks, bounds, canBe, won, MATS, BASES, HANDS, RATES, RATE_NAMES, LIM, INNER, JMATS, isJ, matInfo, lim, slides } from './price.js';
 const $ = q => document.querySelector(q), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const ic = { open: '<path d="M2 2h38v28H2z"/>', door: '<path d="M2 2h38v28H2zM21 2v28M17 14v5M25 14v5"/>', drawer: '<path d="M2 2h38v28H2zM2 16h38M18 8h6M18 22h6"/>' };
 const KIND = { open: '열린 칸', door: '문', drawer: '서랍' };
@@ -88,7 +88,7 @@ let tt; function toast(m) { $('#toast').textContent = m; $('#toast').classList.a
 
 // 견적서
 let spec = [], req = null;
-const cut = P => P.map(p => `<tr><td>${p.name}</td><td>${matName(p.mat)}</td><td>${p.t}</td><td>${p.w}</td><td>${p.l}</td><td>${p.n}</td><td>${p.e}</td></tr>`).join(''), num = v => +String(v).replace(/[^0-9]/g, '') || 0, comma = n => n.toLocaleString('ko-KR');
+const cut = P => P.map(p => `<tr><td>${p.name}</td><td>${matName(p.mat)}</td><td>${p.t || '-'}</td><td>${p.w}</td><td>${p.l}</td><td>${p.n}</td><td>${p.e}</td></tr>`).join(''), num = v => +String(v).replace(/[^0-9]/g, '') || 0, comma = n => n.toLocaleString('ko-KR');
 $('#qAsk').onclick = () => {
   $('#cB').textContent = `약 ${q.sheets}장`; req = { total: q.total, parts: q.parts, name: `${s.w}x${s.h}x${s.d}` };
   $('#cN').textContent = [$('#aN').value.trim() || '이름 없음', $('#aT').value.trim()].filter(Boolean).join(' · '); $('#cR').textContent = $('#aR').value; $('#cS').textContent = [spec[0][1], spec[1][1], spec[3][1], spec[5][1]].join(', ');
@@ -104,14 +104,14 @@ $('#bQuote').onclick = () => {
   close(); const d = new Date(), z = n => String(n).padStart(2, '0'), no = `${d.getFullYear() % 100}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`, until = new Date(+d + 14 * 864e5), k = s.cells.flat(), n = x => k.filter(v => v === x).length;
   $('#qno').textContent = `${no} · ${until.getMonth() + 1}월 ${until.getDate()}일까지 이 가격이에요`;
   const fig = $('#qimg').closest('figure'); fig.hidden = !stage || stage.dead; fig.classList.add('wait'); $('#qimg').removeAttribute('src'); if (!fig.hidden) { stage.build(s, plan(s)); stage.still().then(u => { if (u) $('#qimg').src = u; else fig.hidden = true; fig.classList.remove('wait'); }); }
-  const sp = isJ(s) ? [['크기', `${s.w} × ${s.h} × ${s.d}mm · ${q.ja}자`], ['마감', JMATS[s.mat].name], ['문', s.slide ? `슬라이딩 ${slides(s)}짝 · 안 칸 ${s.cols}개` : `여닫이 ${s.cols * q.p.leaves}짝 · ${s.cols}칸`], ['칸 안 구성', Object.keys(INNER).filter(n).map(x => `${INNER[x]} ${n(x)}`).join(' · ')], ['손잡이', HANDS[s.hand]], ['설치까지', `영업일 ${q.days}일 · 현장 설치 포함`]] : [['크기', `${s.w} × ${s.h} × ${s.d}mm`], ['나무와 색', MATS[s.mat].name], ['칸', `가로 ${s.cols} · 세로 ${s.rows}`], ['구성', [n('open') && `열린 칸 ${n('open')}`, n('door') && `문 ${n('door')}`, n('drawer') && `서랍 ${n('drawer')}`].filter(Boolean).join(' · ')], ['받침·손잡이', `${BASES[s.base].name} · ${HANDS[s.hand]}`], ['제작 기간', `영업일 ${q.days}일 · 약 ${q.kg}kg`]];
+  const sp = isJ(s) ? [['크기', `${s.w} × ${s.h} × ${s.d}mm · ${q.ja}자`], ['마감', JMATS[s.mat].name], ['문', s.slide ? `슬라이딩 ${slides(s)}짝 · 안 칸 ${s.cols}개` : `여닫이 ${s.cols * q.p.leaves}짝 · ${s.cols}칸`], ['칸 안 구성(왼쪽부터)', where(s)], ['손잡이', HANDS[s.hand]], ['설치까지', `영업일 ${q.days}일 · 현장 설치 포함`]] : [['크기', `${s.w} × ${s.h} × ${s.d}mm`], ['나무와 색', MATS[s.mat].name], ['칸', `가로 ${s.cols} · 세로 ${s.rows}`], ['구성', [n('open') && `열린 칸 ${n('open')}`, n('door') && `문 ${n('door')}`, n('drawer') && `서랍 ${n('drawer')}`].filter(Boolean).join(' · ')], ['받침·손잡이', `${BASES[s.base].name} · ${HANDS[s.hand]}`], ['제작 기간', `영업일 ${q.days}일 · 약 ${q.kg}kg`]];
   $('#qspec').innerHTML = sp.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   $('#qT').textContent = won(q.total); $('#qline tbody').innerHTML = q.lines.map(l => `<tr><td>${l[0]}</td><td>${l[1] ? won(l[1]) : '자당 단가에 포함'}</td></tr>`).join(''); $('#qline tfoot').innerHTML = `<tr><td>부가세</td><td>${won(q.vat)}</td></tr><tr><td>합계</td><td>${won(q.total)}</td></tr>`;
   $('#qnote').innerHTML = checks(s, q).map(c => `<li>${c.t}</li>`).join('') + (isJ(s) ? `<li class="inc"><b>이 금액에 들어 있어요</b> 실측 방문, 배송, 현장 설치, 수평 맞춤과 벽 고정, 천장 틈 마감판, 설치 뒤 청소${s.rm ? ', 쓰던 장 철거(위 금액 줄에 넣었어요)' : ''}</li><li class="inc"><b>따로 들어요</b> ${s.rm ? '' : `쓰던 장 철거 1자 ${won(RATES.j_remove)}(부가세 별도, 고르면 견적에 들어가요), `}엘리베이터가 없을 때 계단 운반은 상담 때 층수를 듣고 알려 드려요.</li>` : ''); $('#ask').hidden = $('#qAsk').hidden = false; $('#done').hidden = true; spec = sp;
   $('#dq').showModal(); $('#dq').scrollTop = 0;
 };
 $('#qPrint').onclick = () => print();
-$('#qCsv').onclick = () => { const t = '\ufeff' + ['부재,재질,두께,폭,길이(결 방향),수량,마감할 변', ...(req?.parts ?? q.parts).map(p => [p.name, matName(p.mat), p.t, p.w, p.l, p.n, p.e].join(','))].join('\r\n'), a = el('<a></a>'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = `재단표_${req?.name ?? ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+$('#qCsv').onclick = () => { const t = '\ufeff' + ['부재,재질,두께,폭,길이(결 방향),수량,마감할 변', ...(req?.parts ?? q.parts).map(p => [p.name, matName(p.mat), p.t || '완제품', p.w, p.l, p.n, p.e].join(','))].join('\r\n'), a = el('<a></a>'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = `재단표_${req?.name ?? ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 for (const d of document.querySelectorAll('dialog')) { d.onclick = e => { if (e.target === d) d.close(); }; d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close()); }
 // 단가표
 const rates = () => $('#rates').replaceChildren(...Object.keys(RATE_NAMES).map(k => { const l = el(`<label>${RATE_NAMES[k]}<input inputmode="numeric" value="${comma(RATES[k])}" autocomplete="off"></label>`); l.querySelector('input').oninput = e => { const n = num(e.target.value); RATES[k] = n; e.target.value = comma(n); money(); if (sel) choose(sel); }; return l; }));

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { T, boxH, slides, slideLen } from './price.js';
+import { T, boxH, slides, slideLen, legX, doorAt, kickIn, hang2 } from './price.js';
 const M = .001, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -157,7 +157,7 @@ export class Stage {
     if (s.type === 'closet') { this.nicheM ??= this.std({ color: 0xebe9e4, roughness: .92, envMapIntensity: .5 }); const C = (s.h <= 2270 ? 2300 : s.h + 30) * M, fz = D + (s.slide ? .09 : t + .004), bx = (w, h, d, x, y, z, m, sh = true) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = sh; o.receiveShadow = true; G.add(o); return o; };
       for (const k of [-1, 1]) bx(.12, C, fz, k * (W / 2 + .06), C / 2, fz / 2, this.nicheM);
       this.ceilM ??= this.std({ color: 0xe6e4df, emissive: 0xb9b7b1, emissiveIntensity: .55, roughness: .95, envMapIntensity: .2 }); { const c = new THREE.Mesh(new THREE.PlaneGeometry(W + 8, 9), this.ceilM); c.rotation.x = Math.PI / 2; c.position.set(0, C, 4.5); c.receiveShadow = true; G.add(c); } // 아래에서만 보이는 천장: 카메라가 위로 가면 사라진다
-      if (C - H > .004) bx(W - .004, C - H - .002, t, 0, H + (C - H) / 2, D + t / 2 + .0015, this.cur); }
+      if (C - H > .004) this.mesh(W - .004, C - H - .002, t, 0, H + (C - H) / 2, D + t / 2 + .0015, 'x', G); }
     this.ub.uBox.value.set(W / 2, lift + hb, lift + hb + hc, D); this.ub.uCell.value.set(cw, rh, t, 0); this.ub.uGrid.value.x = p.split ? (p.xs[p.at] - T) * M - t * 1.5 : 99;
     const was = new Map(this.moving.map(m => [m.k, m.v])); this.moving = [];
     const ends = p.split ? [[0, p.xs[p.at - 1] + p.cw + T], [p.xs[p.at] - T, s.w]] : [[0, s.w]];
@@ -169,8 +169,8 @@ export class Stage {
     }
     for (let c = 1; c < s.cols; c++) if (!(p.split && c === p.at)) this.mesh(t, hc - 2 * t, D - .006, X(p.xs[c]) - t / 2, hb + hc / 2, (D - .006) / 2, 'y', G);
     for (let r = 0; r < s.rows - 1; r++) for (let c = 0; c < s.cols; c++) this.mesh(cw - e, t, D - .0066, X(p.xs[c]) + cw / 2, p.ys[r] * M - t / 2, (D - .0066) / 2 + .006, 'x', G);
-    if (s.base === 'plinth') { this.mesh(W - .08, .06, t, 0, .03, D - .05, 'x', G); this.mesh(W - .08, .06, t, 0, .03, .05, 'x', G); const ms = p.split ? 2 : 1, wl = (W - .08) / ms, nb = Math.max(1, Math.ceil(wl * 1000 / 600)); for (let k = 0; k < ms; k++) for (let i = 0; i <= nb; i++) this.mesh(t, .06, D - .118, -W / 2 + .04 + k * wl + .009 + (wl - .018) * i / nb, .03, D / 2, 'z', G); }
-    if (s.base === 'leg') { const xs = s.w > 1400 ? [-W / 2 + .09, 0, W / 2 - .09] : [-W / 2 + .09, W / 2 - .09], lg = new THREE.CylinderGeometry(.011, .009, .146, 20); for (const x of xs) for (const z of [.07, D - .07]) { const o = new THREE.Mesh(lg, this.steel); o.position.set(x, .073, z); o.castShadow = true; G.add(o); const c = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .004, 24), this.steel); c.position.set(x, .148, z); G.add(c); } }
+    if (s.base === 'plinth') { const kw = W - kickIn(s) * M; this.mesh(kw, .06, t, 0, .03, D - .05, 'x', G); this.mesh(kw, .06, t, 0, .03, .05, 'x', G); const ms = p.split ? 2 : 1, wl = kw / ms, nb = Math.max(1, Math.ceil(wl * 1000 / 600)); for (let k = 0; k < ms; k++) for (let i = 0; i <= nb; i++) this.mesh(t, .06, D - .118, -kw / 2 + k * wl + .009 + (wl - .018) * i / nb, .03, D / 2, 'z', G); }
+    if (s.base === 'leg') { const xs = legX(s, p).map(v => v * M - W / 2), lg = new THREE.CylinderGeometry(.011, .009, .146, 20); for (const x of xs) for (const z of [.07, D - .07]) { const o = new THREE.Mesh(lg, this.steel); o.position.set(x, .073, z); o.castShadow = true; G.add(o); const c = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .004, 24), this.steel); c.position.set(x, .148, z); G.add(c); } }
     // 칸
     this.cells.clear(); this.cells.position.copy(G.position); this.hit = [];
     for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
@@ -178,22 +178,22 @@ export class Stage {
       const hb_ = new THREE.Mesh(new THREE.BoxGeometry(cw + t, rh + t, D * .25), new THREE.MeshBasicMaterial()); hb_.position.set(cx, cy, D * .88); hb_.userData = { r, c }; this.cells.add(hb_); this.hit.push(hb_);
       if (k === 'open') { this.fill(G, cx, y0, cw, rh, D, r * 31 + c * 7 + 3, r, c); continue; }
       if (s.type === 'closet') { this.inside(G, k, cx, y0, cw, rh, D, t, c); }
-      const J = s.type === 'closet', z = J ? D + t / 2 + .0015 : D - t / 2 - .0012, fh = J ? rh + 2 * t - .004 : rh - .004, grain = 'y', cwD = J ? cw + t - .003 : cw;
+      const J = s.type === 'closet', z = J ? D + t / 2 + .0015 : D - t / 2 - .0012, fh = J ? rh + 2 * t - .004 : rh - .004, grain = 'y', [da, db] = J ? doorAt(s, p, c).map(X) : [cx - cw / 2, cx + cw / 2], cwD = db - da, dx0 = (da + db) / 2;
       if (J && s.slide) { /* 슬라이딩 문은 칸 반복이 끝난 뒤 한꺼번에 단다 */ } else if (k === 'door' || s.type === 'closet') {
-        const lw = (cwD - .004 - (p.leaves - 1) * .003) / p.leaves, isD = n => n >= 0 && n < s.cols && (J || s.cells[r][n] === 'door');
+        const eg = J ? 0 : .002, lw = (cwD - 2 * eg - (p.leaves - 1) * .003) / p.leaves, isD = n => n >= 0 && n < s.cols && (J || s.cells[r][n] === 'door');
         for (let i = 0; i < p.leaves; i++) {
-          const left = p.leaves === 2 ? i === 0 : c % 2 === 0, g = new THREE.Group(), hx = p.leaves === 2 ? (i ? cwD / 2 - .002 : -cwD / 2 + .002) : (left ? -cwD / 2 + .002 : cwD / 2 - .002);
-          g.position.set(cx + hx, cy, z + t / 2); const sg = left ? 1 : -1, hy = rh > .5 ? 0 : fh / 2 - .05; const nb = left ? c - 1 : c + 1, meet = isD(nb) && (p.leaves === 2 || (left ? c % 2 === 0 : c % 2 === 1)), mx = meet ? 1.5 : 1.75; /* 한 칸막이에 마주 달린 두 문은 86도까지만 열어 서로 뚫고 지나가지 않게 */ this.front(lw, fh, t, sg * lw / 2, 0, -t / 2, g, 900 + c * 3 + i, cy, !J && s.hand === 'cut' && [sg * (lw / 2 - .045), hy]); if (J && s.hand === 'cut') { const q = new THREE.Mesh(new RoundedBoxGeometry(.016, .5, .005, 2, .0015), this.zinc); q.position.set(sg * (lw - .03), hy, .0015); q.castShadow = true; g.add(q); }
+          const left = p.leaves === 2 ? i === 0 : c % 2 === 0, g = new THREE.Group(), hx = left ? -cwD / 2 + eg : cwD / 2 - eg;
+          g.position.set(dx0 + hx, cy, z + t / 2); const sg = left ? 1 : -1, hy = rh > .5 ? 0 : fh / 2 - .05; const nb = left ? c - 1 : c + 1, meet = isD(nb) && (p.leaves === 2 || (left ? c % 2 === 0 : c % 2 === 1)), mx = meet ? 1.5 : 1.75; /* 한 칸막이에 마주 달린 두 문은 86도까지만 열어 서로 뚫고 지나가지 않게 */ this.front(lw, fh, t, sg * lw / 2, 0, -t / 2, g, 900 + c * 3 + i, cy, !J && s.hand === 'cut' && [sg * (lw / 2 - .045), hy]); if (J && s.hand === 'cut') { const q = new THREE.Mesh(new RoundedBoxGeometry(.016, .5, .005, 2, .0015), this.zinc); q.position.set(sg * (lw - .03), hy, .0015); q.castShadow = true; g.add(q); }
           if (s.hand === 'bar') this.handle(g, 'bar', sg * (lw - .045), hy, lw, 'v', fh);
           const nh = fh > 2 ? 5 : fh > 1.6 ? 4 : fh > .9 ? 3 : 2; for (let qi = 0; qi < nh; qi++) { const q = qi * 2 / (nh - 1) - 1;
             // 경첩: 문에는 컵과 날개, 몸통에는 받침판과 팔
-            const hy2 = q * (fh / 2 - Math.min(.1, fh * .24)), P = (o, to, x, y, zz, rx = 0, rz = 0) => { o.position.set(x, y, zz); o.rotation.set(rx, 0, rz); o.castShadow = o.receiveShadow = true; to.add(o); }, B = (w, h, d, r = .0015) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), this.zinc), C = (r, h, m = this.zinc) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 26), m), fl = Math.PI / 2, X0 = cx + hx;
+            const hy2 = q * (fh / 2 - Math.min(.1, fh * .24)), P = (o, to, x, y, zz, rx = 0, rz = 0) => { o.position.set(x, y, zz); o.rotation.set(rx, 0, rz); o.castShadow = o.receiveShadow = true; to.add(o); }, B = (w, h, d, r = .0015) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), this.zinc), C = (r, h, m = this.zinc) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 26), m), fl = Math.PI / 2, X0 = dx0 + hx, XW = J ? cx + (left ? -1 : 1) * cw / 2 : X0;
             P(C(.0175, .0016), g, sg * .0225, hy2, -t - .0005, fl); P(C(.0142, .0007, this.cupM), g, sg * .0225, hy2, -t - .0014, fl); P(B(.014, .052, .0018), g, sg * .0225, hy2, -t - .0006); for (const k of [-1, 1]) P(C(.0034, .0012), g, sg * .0225, hy2 + k * .021, -t - .0018, fl);
             P(B(.014, .0125, .006), g, sg * .0215, hy2, -t - .0045);
             // 문이 열리고 닫힐 때 컵과 팔을 잇는 링크
             const lk = new THREE.Group(), lb = new THREE.Mesh(new RoundedBoxGeometry(.0034, .0105, 1, 1, .001), this.zinc); lb.castShadow = lb.receiveShadow = true; lk.add(lb); G.add(lk);
-            this.moving.push({ k: id + 'h' + i + q, id, o: lk, v: was.get(id + 'h' + i + q) ?? 0, set: v => { const a = (left ? -1 : 1) * v * mx, lx = sg * .0215, lz = -t - .0055, px = X0 + lx * Math.cos(a) + lz * Math.sin(a), pz = z + t / 2 - lx * Math.sin(a) + lz * Math.cos(a), tx = X0 + sg * .0085, tz = D - .032, dx = px - tx, dz = pz - tz; lk.position.set((px + tx) / 2, cy + hy2, (pz + tz) / 2); lk.rotation.y = Math.atan2(dx, dz); lk.scale.z = Math.max(.004, Math.hypot(dx, dz)); } });
-            P(B(.003, .05, .03), G, X0 + sg * .0005, cy + hy2, D - .06); P(B(.011, .0135, .062), G, X0 + sg * .0065, cy + hy2, D - .056); for (const z2 of [.05, .068]) P(C(.0032, .0012, this.cupM), G, X0 + sg * .0125, cy + hy2, D - z2, 0, fl);
+            this.moving.push({ k: id + 'h' + i + q, id, o: lk, v: was.get(id + 'h' + i + q) ?? 0, set: v => { const a = (left ? -1 : 1) * v * mx, lx = sg * .0215, lz = -t - .0055, px = X0 + lx * Math.cos(a) + lz * Math.sin(a), pz = z + t / 2 - lx * Math.sin(a) + lz * Math.cos(a), tx = XW + sg * .0085, tz = D - .032, dx = px - tx, dz = pz - tz; lk.position.set((px + tx) / 2, cy + hy2, (pz + tz) / 2); lk.rotation.y = Math.atan2(dx, dz); lk.scale.z = Math.max(.004, Math.hypot(dx, dz)); } });
+            P(B(.003, .05, .03), G, XW + sg * .0005, cy + hy2, D - .06); P(B(.011, .0135, .062), G, XW + sg * .0065, cy + hy2, D - .056); for (const z2 of [.05, .068]) P(C(.0032, .0012, this.cupM), G, XW + sg * .0125, cy + hy2, D - z2, 0, fl);
           }
           G.add(g); this.moving.push({ k: id + i, id, o: g, v: was.get(id + i) ?? 0, set: v => { g.rotation.y = (left ? -1 : 1) * v * mx; } });
         }
@@ -245,9 +245,9 @@ export class Stage {
     const rod = (y, len) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(.0125, .0125, cw - .006, 24), this.zinc); if (this.s.d < 550) { o.rotation.x = Math.PI / 2; o.scale.y = dz * .86 / (cw - .006); } else o.rotation.z = Math.PI / 2; o.position.set(cx, y, dz * .5); o.castShadow = o.receiveShadow = true; G.add(o); for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .008, 24), this.zinc); m.rotation.z = Math.PI / 2; m.position.set(cx + sx * (cw / 2 - .004), y, dz * .5); G.add(m); } if (this.props) this.clothes(G, cx, y, cw, dz * .5, len, c * 17 + Math.round(y * 100)); };
     const topY = top - .34;
     if (k === 'shelf') { const n = 5; for (let i = 1; i <= n; i++) { const y = y0 + rh * i / (n + 1); shelf(y); if (this.props) this.stack(G, cx, y + t / 2, cw, dz, c * 13 + i); } return; }
+    if (k === 'short') { const h = hang2(rh / M), hi = y0 + h.high * M, lo = y0 + h.low * M, sy = y0 + h.shelf * M, len = Math.min(.8, h.drop * M - .1); shelf(sy); if (this.props && top - sy > .24) this.stack(G, cx, sy + t / 2, cw, dz, c * 7 + 1); rod(hi, len); rod(lo, len); return; }
     shelf(topY); if (this.props) this.stack(G, cx, topY + t / 2, cw, dz, c * 7 + 1);
     if (k === 'long') { const y = topY - t / 2 - .055; rod(y, Math.min(1.15, y - y0 - .12)); return; }
-    if (k === 'short') { const mid = y0 + rh * .47; shelf(mid); const y1 = topY - t / 2 - .055, y2 = mid - t / 2 - .055; rod(y1, Math.min(.7, y1 - mid - .08)); rod(y2, Math.min(.7, y2 - y0 - .08)); return; }
     if (k === 'drawer') {
       const fh = .2, gap = .004, n = 3, inset = t + .002, fw = cw - 2 * inset; for (const q of [-1, 1]) this.mesh(t, .623, dz - .006, cx + q * (cw / 2 - t / 2), y0 + .3115, (dz - .006) / 2 + .006, 'z', G);
       for (let i = 0; i < n; i++) { const y = y0 + .012 + fh / 2 + i * (fh + gap); this.mesh(fw, fh, t, cx, y, dz - t / 2, 'y', G); const h = new THREE.Mesh(new RoundedBoxGeometry(fw * .34, .012, .006, 2, .002), this.dark); h.position.set(cx, y + fh / 2 - .03, dz + .002); G.add(h); this.mesh(fw - .022, fh - .03, dz - .05, cx, y, (dz - .05) / 2 + .02, 'z', G, this.inner); }
